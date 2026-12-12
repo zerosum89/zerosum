@@ -169,6 +169,31 @@ body.fan .legend span:last-child{display:inline}
   #chart small{font-size:11px}#count{margin-bottom:4px}#detail{margin-top:10px}
   main{grid-template-columns:minmax(0,1fr) clamp(347px,31vw,435px)}
 }
+#loops{margin-top:11px;gap:7px}
+#loops b{margin-right:4px}
+#loops button,.keyTools button{height:31px;padding:0 11px}
+#loops button[aria-pressed=true]{background:#482831;color:#ffb9b2;border-color:#f88079}
+.keyTools{display:flex;align-items:center;gap:9px;margin:6px 0;font-size:12px}
+.keyTools label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.keyTools input[type=number]{width:57px;height:27px}
+.keyTools #restore{margin-left:auto}
+#addKey{color:var(--mint)}
+#world:focus-visible{outline-offset:-3px}
+@media(max-width:520px){
+  #loops{gap:4px}#loops button,.keyTools button{font-size:12px;padding:0 7px}
+  #loops b{font-size:12px;margin-right:1px}.keyTools{gap:6px}.keyTools input[type=number]{width:52px}
+}
+#loopControl:empty{display:none}
+#loopControl{flex:1 1 240px;max-width:370px;margin-left:auto}
+#loopControl .slider{height:31px;grid-template-columns:auto minmax(75px,1fr) 53px}
+@media(min-width:1141px) and (max-height:830px){
+  body.free .lesson #count{display:none}
+  body.free .lesson p{margin-top:5px}
+  body.free #chart small{display:none}
+  body.free #chart .keyTools{margin-block:4px}
+  body.free .guide .between:first-child{display:none}
+  body.free #free{margin-top:0}
+}
 </style>
 </head>
 <body>
@@ -184,7 +209,7 @@ body.fan .legend span:last-child{display:inline}
 <div class="section"><h2 data-icon="cube">밖에서 본 모습</h2>
 <div class="row"><div class="group" id="views"><button class="active">비스듬히</button><button>위에서</button><button>옆에서</button></div><button id="fit" class="icon ghost" title="시점 초기화" aria-label="시점 초기화" data-icon="fit"></button></div></div>
 <div class="stage">
-<canvas id="world" aria-label="카메라와 PC, 대상의 위치 및 각도"></canvas>
+<canvas id="world" tabindex="0" aria-label="카메라와 PC, 대상의 위치 및 각도"></canvas>
 <div id="status"><div class="stat">좌우 <span>각도</span><b class="yaw" id="dy"></b></div><div class="stat">높이 <span>각도</span><b class="pitch" id="dp"></b></div></div>
 <button id="edit" data-icon="move">위치 편집</button>
 <div id="coords" hidden>
@@ -196,7 +221,7 @@ body.fan .legend span:last-child{display:inline}
 </div>
 <div class="worldfoot between">
 <div class="row legend"><span><i class="dot pitch"></i>카메라</span><span><i class="dot pc"></i>파랑이</span><span><i class="dot target"></i>빨강이</span><span><i class="dot yaw"></i>기다리는 범위</span></div>
-<div class="hint" data-icon="mouse">드래그 회전 · 휠 확대 · 친구를 끌어 이동</div>
+<div class="hint" data-icon="mouse">WASD 이동 · 드래그 회전 · 휠 확대/축소</div>
 </div>
 </section>
 <section class="guide panel">
@@ -210,6 +235,13 @@ body.fan .legend span:last-child{display:inline}
 <button class="icon" id="frame" title="한 프레임 진행 (1/60초)" aria-label="한 프레임 진행" data-icon="step"></button>
 <select id="rate" aria-label="재생 속도"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1.0×</option><option value="2">2.0×</option></select>
 </div>
+</div>
+<div class="row" id="loops">
+<b class="target">빨강이</b>
+<button id="backForth" aria-pressed="false">↕ 앞뒤 반복</button>
+<button id="sideways" aria-pressed="false">↔ 좌우 반복</button>
+<button id="stopLoop" disabled>멈춤</button>
+<div id="loopControl"></div>
 </div>
 <div id="result" role="status"></div>
 </section>
@@ -240,7 +272,16 @@ body.fan .legend span:last-child{display:inline}
 <hr>
 <div id="curveHome"><div id="chart"><div class="between"><h2>기울기 그래프</h2><span id="readout"></span></div>
 <div class="plot"><canvas id="curve" aria-label="Pitch 차이각에 따른 보정각 편집"></canvas></div>
-<div class="between"><small>점을 드래그해 조절 · 더블클릭으로 추가/삭제</small><button class="ghost" id="restore" title="커브 초기화" aria-label="커브 초기화" data-icon="reset"></button></div></div></div>
+<div class="keyTools">
+<button id="addKey" title="현재 높이 각도 또는 빈 구간에 점 추가">＋ 키 추가</button>
+<button id="removeKey" title="선택한 점을 지워요">− 키 삭제</button>
+<button class="ghost" id="restore" title="커브 초기화" aria-label="커브 초기화" data-icon="reset"></button>
+</div>
+<div class="keyTools">
+<label class="pc">높이 각도 <input id="keyX" type="number" min="-90" max="90" step="1">°</label>
+<label class="pitch">보정각 <input id="keyY" type="number" min="-75" max="75" step="1">°</label>
+</div>
+<small>점을 끌어 보세요. 빈 곳을 더블클릭해도 키가 생겨요.</small></div></div>
 </section>
 <div class="settings"><div class="section"><h2 data-icon="book">지금 이 순간의 계산</h2></div>
 <div id="math" class="math"></div><p id="formula"></p>
@@ -273,6 +314,8 @@ const fmt=(n,places=1)=>String(Number(n.toFixed(places))), deg=n=>fmt(n)+'°',cm
 const arm=500,fov=65,radius=44,half=92,dt=1/60;
 const initial={angle:12,ys:4,ps:3},cfg={...initial};
 const factoryCurve=()=>[[-90,-50],[-45,-36],[0,-12],[45,24],[90,44]];
+let selected=2,loop=null,preview=0;
+const YAW=1,PITCH=2,BOTH=YAW|PITCH;
 let keys=factoryCurve(),pc,target,yaw,pitch,t,playing=false,step=0,view=0,az=-48,elev=34,zoom=1;
 function sample(x){
   for(let i=1;i<keys.length;i++){
@@ -303,18 +346,53 @@ function pose(){
     case 'orbit':target=[0,0,half];pc=mul(forward(196+phase),560);pc[2]=half;break;
   }
 }
-function tick(){
-  t+=dt;pose();
+// The preview may keep turning the camera while character playback is paused.
+function follow(axes){
   const m=measure();
-  yaw=wrap(yaw+increment(m.over,cfg.ys));
-  pitch+=increment(m.goal-pitch,cfg.ps);
+  if(axes&YAW)yaw=wrap(yaw+increment(m.over,cfg.ys));
+  if(axes&PITCH)pitch+=increment(m.goal-pitch,cfg.ps);
+}
+function tick(){
+  if(loop){
+    if(!drag?.hit){
+      loop.time+=dt;
+      const phase=loop.time*72;
+      const distance=loop.travel*sin(phase)+loop.offset*(1-cos(phase));
+      target=along(loop.start,loop.axis,distance);
+    }
+  }else{t+=dt;pose()}
+  follow(BOTH);
 }
 function playback(on){
   playing=on;
+  preview=0;
   $('play').innerHTML=icon(on?'pause':'play')+(on?'일시 정지':'재생');
+  $('stopLoop').disabled=!loop;
+  for(const id of ['backForth','sideways'])$(id).setAttribute('aria-pressed',String(loop?.id===id));
+}
+function startLoop(id){
+  if(loop?.id===id){stopLoop();return}
+  const m=measure(),side=id==='sideways';
+  // Fix the travel axes once so the camera cannot turn the path into an arc.
+  loop={id,side,start:target.slice(),axis:forward(m.bearing+(side?90:0)),time:0,
+    travel:side?clamp(m.distance*.78,240,610):clamp(m.distance-125,0,320),
+    offset:side?0:clamp(400-m.distance,0,330)*.5};
+  if(side&&view===2)setView(1);
+  if(step===5)$('scenario').value='still';
+  [...$('choices').children].forEach(b=>b.classList.remove('active'));
+  playback(true);draw();
+}
+function stopLoop(){
+  loop=null;playback(false);draw();
+}
+$('backForth').onclick=()=>startLoop('backForth');
+$('sideways').onclick=()=>startLoop('sideways');
+$('stopLoop').onclick=stopLoop;
+function requestFollow(axes){
+  if(!playing)preview|=axes;
 }
 function restart(){
-  placement=null;
+  loop=null;placement=null;
   playback(false);t=0;yaw=0;pitch=-10;
   pc=[0,0,half];target=[620,340,half+95];pose();draw();
 }
@@ -369,7 +447,7 @@ function camera(id,m){
   const f=forward(a,e),right=forward(a+90),top=forward(a,e+90);
   const center=add(pc,mul(add(sub(target,pc),sub(m.cam,pc)),.4));
   if(step===4&&view===2)center[2]=pc[2]+(target[2]-pc[2])*.4;
-  if(step===1&&view===1&&m.distance<680&&pc[0]===0&&pc[1]===0){
+  if(!loop&&step===1&&view===1&&m.distance<680&&pc[0]===0&&pc[1]===0){
     center[0]=65;center[1]=0;
   }
   const origin=game?m.cam:(fixed?.origin??center),focus=w/(2*Math.tan(fov*rad/2));
@@ -633,7 +711,7 @@ const lessons=[
    '그래프에서 정한 각도까지 가 볼까요? 매번 <b class="pitch">남은 각도</b>를 똑같은 비율로 나눠서 한 몫씩만 가요. 목표가 가까워질수록 한 걸음이 작아져요.',
    '같은 목표까지 두 속도로 움직여 보세요.',['천천히','빠르게','한 칸씩']],
   ['자유 실험','두 방향을 함께 따라가 볼까요?',
-   '재생을 누르면 두 친구가 움직여요. 카메라는 <b class="yaw">옆으로 돌지</b> 정하고, 그래프를 보고 <b class="pitch">위아래로 기울여요.</b> 친구를 끌어 옮기거나 옆에서 높이를 바꿔 보세요.',
+   '빨강이를 움직이면서 <b class="yaw">기다리는 각도</b>와 <b class="pitch">그래프의 점</b>을 바꿔 보세요. 카메라가 어떻게 따라갈까요?',
    '재생을 누르거나 친구를 끌어서 옮겨 보세요.',[]]
 ];
 const nav=document.querySelector('.steps');
@@ -657,7 +735,8 @@ function markView(index){
   [...$('views').children].forEach((b,i)=>b.classList.toggle('active',i===index));
 }
 function go(index){
-  if(index===4&&step!==4)carry=step===3?[pc.slice(),target.slice(),pitch]:graphPose();
+  if(index===4&&step!==4)carry=step===3?[pc.slice(),target.slice(),startPitch]:graphPose();
+  loop=null;
   playback(false);step=index;
   document.body.classList.toggle('fan',step===1);
   document.body.classList.toggle('free',step===5);
@@ -669,16 +748,16 @@ function go(index){
   $('choices').innerHTML=options.map(s=>'<button>'+s+'</button>').join('');
   [...$('choices').children].forEach((b,i)=>b.onclick=()=>example(i,true));
   $('choices').hidden=step===5;$('free').hidden=step!==5;$('coords').hidden=true;
-  $(step===3?'plotHome':'curveHome').append($('chart'));
-  $('learnControl').replaceChildren();
-  if(step===1)slider('angle','기다리는 각도',45,1,'learnControl');
+  $(step===3||step===5?'plotHome':'curveHome').append($('chart'));
+  $('learnControl').replaceChildren();$('loopControl').replaceChildren();
+  if(step===1||step===5)slider('angle','기다리는 각도',45,1,step===5?'loopControl':'learnControl');
   if(step===4)slider('ps','따라가는 속도',15,.1,'learnControl');
   setView([0,1,2,2,2,0][step]);
   if(step===5){restart();return}
   example([2,0,1,2,0][step],false);
 }
 function example(i,clicked){
-  placement=null;
+  loop=null;placement=null;
   if(step===4&&i===2){
     [...$('choices').children].forEach((b,j)=>b.classList.toggle('active',j===2));
     if(Math.abs(pitch-measure().goal)<.0001)pitch=startPitch;
@@ -701,18 +780,18 @@ function example(i,clicked){
   }
   startYaw=yaw;startPitch=pitch;
   if(step===1||(step===4&&clicked))runTrial();
+  if(clicked&&(step===2||step===3))requestFollow(PITCH);
   if(step===4&&!clicked)[...$('choices').children].forEach(b=>b.classList.remove('active'));
   draw();
 }
 function runTrial(){
-  playback(true);
+  requestFollow(step===1?YAW:PITCH);
 }
 function lessonTick(){
+  follow(preview);
   const m=measure();
-  if(step===1)yaw=wrap(yaw+increment(m.over,cfg.ys));
-  if(step===4)pitch+=increment(m.goal-pitch,cfg.ps);
-  const now=measure();
-  if((step===1?Math.abs(now.over)<1e-8||cfg.ys===0:Math.abs(now.goal-pitch)<1e-8||cfg.ps===0))playback(false);
+  if(Math.abs(m.over)<1e-8||cfg.ys===0)preview&=~YAW;
+  if(Math.abs(m.goal-pitch)<1e-8||cfg.ps===0)preview&=~PITCH;
 }
 function slider(id,title,max,amount,container='sliders'){
   const el=document.createElement('label'),angle=id==='angle',type=id==='ps'?'pitch':'yaw';
@@ -723,11 +802,13 @@ function slider(id,title,max,amount,container='sliders'){
   if(container==='sliders'){bar.id=id;num.id=id+'Num'}
   el.dataset.id=id;
   bar.oninput=()=>adjust(+bar.value);
+  num.oninput=()=>{if(num.value!==''&&num.validity.valid)adjust(+num.value)};
   num.onchange=()=>adjust(num.value===''?cfg[id]:+num.value);
+  num.onblur=()=>{num.value=fmt(cfg[id],angle?0:1)};
   function adjust(n){
     setValue(id,clamp(Math.round(n/amount)*amount,0,max));
-    if(step===1){yaw=startYaw;runTrial()}
-    if(step===4&&!playing){pitch=startPitch;runTrial()}
+    if(step===1)startYaw=yaw;
+    requestFollow(id==='ps'?PITCH:YAW);
     draw();
   }
   setValue(id,cfg[id]);
@@ -736,18 +817,19 @@ function setValue(id,n){
   cfg[id]=n;
   document.querySelectorAll('[data-id="'+id+'"]').forEach(el=>{
     const [bar,num]=el.querySelectorAll('input');
-    bar.value=n;num.value=fmt(n,id==='angle'?0:1);bar.style.setProperty('--v',100*n/bar.max+'%');
+    bar.value=n;if(document.activeElement!==num)num.value=fmt(n,id==='angle'?0:1);bar.style.setProperty('--v',100*n/bar.max+'%');
   });
 }
 slider('angle','Yaw 허용각 ±',45,1);slider('ys','Yaw InterpSpeed',15,.1);slider('ps','Pitch InterpSpeed',15,.1);
-$('restore').onclick=()=>{keys=factoryCurve();draw()};
+$('restore').onclick=()=>{keys=factoryCurve();selected=2;curveChanged()};
 $('defaults').onclick=()=>{
   $('invertX').checked=$('invertY').checked=false;
   for(const [id,n] of Object.entries(initial))setValue(id,n);
-  keys=factoryCurve();if(step===1){yaw=startYaw;runTrial()}draw();
+  keys=factoryCurve();selected=2;requestFollow(BOTH);draw();
 };
 let plot;
 function drawCurve(m){
+  syncKeyEditor();
   if(!$('curve').clientWidth)return;
   const {c,w,h}=surface('curve');
   const l=34,r=w-18,b=h-39,t=23;
@@ -764,33 +846,99 @@ function drawCurve(m){
     label(c,String(y),[l-8,Y(y)],'#a5b3cb',11,'right');
   }
   const pts=keys.map(([x,y])=>[X(x),Y(y)]);
-  path(c,pts,lilac,2.5);
+  path(c,[[X(-90),pts[0][1]],...pts,[X(90),pts.at(-1)[1]]],lilac,2.5);
   const x=X(m.dp),y=Y(m.goal);
   path(c,[[x,b],[x,y],[l,y]],mint,1.7,null,[4,4]);
   for(const p of pts)circle(c,p,5,'#27253e',lilac,2);
+  circle(c,pts[selected],8,null,'#fff',1.7);
   circle(c,[x,y],10,'#58ffcc38');circle(c,[x,y],5,mint,'#eafffc',1.5);
   $('readout').textContent=deg(m.dp)+' → '+deg(m.goal);
 }
 function local(ev){
   const rect=ev.currentTarget.getBoundingClientRect();return [ev.clientX-rect.left,ev.clientY-rect.top];
 }
-function hitKey(x,y){return keys.findIndex(([a,b])=>Math.hypot(x-plot.X(a),y-plot.Y(b))<12)}
+function hitKey(x,y){
+  let closest=-1,best=12;
+  keys.forEach(([a,b],i)=>{
+    const d=Math.hypot(x-plot.X(a),y-plot.Y(b));
+    if(d<best){closest=i;best=d}
+  });
+  return closest;
+}
+function syncKeyEditor(){
+  const [x,y]=keys[selected];
+  if(document.activeElement!==$('keyX'))$('keyX').value=x;
+  if(document.activeElement!==$('keyY'))$('keyY').value=y;
+  $('removeKey').disabled=keys.length<=2;
+  $('removeKey').title=keys.length<=2?'선을 그리려면 두 점이 필요해요':'선택한 점을 지워요';
+  $('addKey').disabled=keys.length>=181;
+}
+function curveChanged(){
+  requestFollow(PITCH);
+  draw();
+}
+function addKey(x,y){
+  if(keys.length>=181)return;
+  if(keys.some(k=>k[0]===x)){
+    // If this angle already has a key, split a nearby interval with space.
+    const bounds=[-91,...keys.map(k=>k[0]),91];
+    const slots=bounds.slice(1).flatMap((r,i)=>r-bounds[i]>1?[Math.floor((bounds[i]+r)/2)]:[]);
+    x=slots.sort((a,b)=>Math.abs(x-a)-Math.abs(x-b))[0];
+    y=Math.round(sample(x));
+  }
+  const key=[x,y];
+  keys.push(key);keys.sort((a,b)=>a[0]-b[0]);selected=keys.indexOf(key);
+  curveChanged();
+}
+function removeKey(i){
+  if(i<0||keys.length<=2)return;
+  keys.splice(i,1);selected=Math.min(i,keys.length-1);
+  curveChanged();
+}
+function setKey(x,y){
+  const key=keys[selected];
+  key[0]=clamp(x,(keys[selected-1]?.[0]??-91)+1,(keys[selected+1]?.[0]??91)-1);
+  key[1]=clamp(y,-75,75);
+  curveChanged();
+}
+$('addKey').onclick=()=>{
+  const x=Math.round(measure().dp);
+  addKey(x,Math.round(sample(x)));
+};
+$('removeKey').onclick=()=>removeKey(selected);
+for(const [i,id] of ['keyX','keyY'].entries()){
+  const field=$(id);
+  field.oninput=()=>{
+    if(!field.value||!field.validity.valid)return;
+    const val=Number(field.value),key=keys[selected];
+    if(i===0){
+      if(keys.some(k=>k!==key&&k[0]===val))return;
+      key[0]=val;keys.sort((a,b)=>a[0]-b[0]);selected=keys.indexOf(key);
+    }else key[1]=val;
+    curveChanged();
+  };
+  field.onblur=()=>{field.value=keys[selected][i]};
+  field.onkeydown=e=>{if(e.key==='Enter')field.blur()};
+}
 let keyIndex=-1;
 $('curve').onpointerdown=e=>{
-  keyIndex=hitKey(...local(e));if(keyIndex>=0)e.currentTarget.setPointerCapture(e.pointerId);
+  if(!e.isPrimary)return;
+  keyIndex=hitKey(...local(e));
+  if(keyIndex>=0){
+    selected=keyIndex;e.currentTarget.setPointerCapture(e.pointerId);drawCurve(measure());
+  }
 };
 $('curve').onpointermove=e=>{
-  const [x,y]=local(e),i=keyIndex;
-  if(i<0){e.currentTarget.style.cursor=hitKey(x,y)>=0?'grab':'crosshair';return}
-  if(i>0&&i<keys.length-1)keys[i][0]=clamp(plot.x(x),keys[i-1][0]+1,keys[i+1][0]-1);
-  keys[i][1]=plot.y(y);draw();
+  if(!e.isPrimary)return;
+  const [x,y]=local(e);
+  if(keyIndex<0){e.currentTarget.style.cursor=hitKey(x,y)>=0?'grab':'crosshair';return}
+  setKey(plot.x(x),plot.y(y));
 };
 $('curve').onlostpointercapture=()=>keyIndex=-1;
 $('curve').ondblclick=e=>{
   const [x,y]=local(e),i=hitKey(x,y);
-  if(i>0&&i<keys.length-1)keys.splice(i,1);
-  else if(i<0&&!keys.some(k=>k[0]===plot.x(x))){keys.push([plot.x(x),plot.y(y)]);keys.sort((a,b)=>a[0]-b[0])}
-  draw();
+  if(i>=0)removeKey(i);
+  else addKey(plot.x(x),plot.y(y));
 };
 function describe(m){
   const abs=Math.abs,turn=abs(wrap(yaw-startYaw)),dir=m.dy<0?'왼쪽':'오른쪽';
@@ -809,6 +957,7 @@ function describe(m){
   if(step===3)result='높이 각도 <b class="pc">'+deg(m.dp)+'</b>를 넣으면 <b class="pitch">'+end+'</b>가 나와요. '+(m.goal>0?'위쪽을 볼 거예요.':m.goal<0?'아래쪽을 볼 거예요.':'수평으로 볼 거예요.');
   if(step===4)result='지금 <b class="pitch">'+now+'</b>에서 목표 '+end+'까지 '+deg(abs(m.goal-pitch))+' 남았어요. '+(cfg.ps===0?'속도가 0이면 멈춰요.':'한 칸마다 남은 각도의 '+fmt(cfg.ps/60*100,2)+'%씩 가요.');
   if(step===5)result='좌우는 '+(abs(m.over)<.05?'범위 안이에요.':'범위를 '+deg(abs(m.over))+' 벗어났어요.')+' 위아래는 지금 <b class="pitch">'+now+'</b>, 목표는 '+end+'예요.';
+  if(loop)result='빨강이가 '+(loop.side?'좌우로':'앞뒤로')+' 움직여요. 가로 거리 <b class="pc">'+cm(m.run)+'</b> · 좌우 <b class="yaw">'+deg(m.dy)+'</b> · 기울기 <b class="pitch">'+now+' → '+end+'</b>';
   $('result').innerHTML=result;
   $('dy').textContent=deg(m.dy);$('dp').textContent=deg(m.dp);
   let rows=[
@@ -825,7 +974,7 @@ function describe(m){
     '② 돌 각도 = 차이각 − clamp(차이각, −허용각, +허용각). 범위 안에서는 0°예요.',
     '③ 가로 = max(0, 두 중심의 수평 거리 − 44 cm). 세로 = 빨강이 중심 높이 − 파랑이 중심 높이. 높이 각도 = atan2(세로, 가로). 가로가 0이면 위아래는 ±90°, 두 길이가 모두 0이면 0°로 둬요.',
     '④ 목표 Pitch = 플로트 커브(높이 각도). 점 사이는 직선으로 이어요. 결과가 곧 목표 각도이고, 양수는 위쪽이에요.',
-    '⑤ 한 칸은 1/60초예요. 각 축에서 남은 회전량 × min(1, InterpSpeed ÷ 60)만큼 돌아요. 0이면 멈춰요. 1~5단계에서는 해당 단계의 움직임만 보여 줘요. 6단계에서 두 축이 함께 움직여요.'
+    '⑤ 한 칸은 1/60초예요. 각 축에서 남은 회전량 × min(1, InterpSpeed ÷ 60)만큼 돌아요. 0이면 멈춰요. 재생을 멈춰도 각도나 그래프를 바꾸면 카메라가 따라가요. 반복 이동에서는 두 축이 함께 움직여요.'
   ].join('<br>');
 }
 
@@ -848,8 +997,6 @@ function illustration(m){
   }else if(step===4){
     const fraction=clamp((pitch-startPitch)/(m.goal-startPitch||1),0,1);
     html=txt(34,34,'출발')+txt(326,34,'목표')+line(34,60,326,60,'#3b465a',7)+line(34,60,34+292*fraction,60,lilac,7)+mark(326,60,mint,7)+mark(34+292*fraction,60,'#fafaff',9)+txt(180,98,'남은 각도  '+deg(Math.abs(m.goal-pitch)));
-  }else if(step===5){
-    html=txt(68,27,'좌우로 돌기')+txt(285,27,'위아래 기울이기')+line(68,88,68,47,'#7885a1')+line(68,88,68+42*sin(m.dy),88-42*cos(m.dy),gold,4)+mark(68,88,blue,6)+line(243,73,327,73,'#7885a1')+line(243,73,243+84*cos(pitch),73-84*sin(pitch),lilac,4)+mark(243,73,lilac,6)+txt(176,75,'＋');
   }
   $('demo').innerHTML=html?'<svg viewBox="0 0 '+w+' 115" aria-hidden="true">'+html+'</svg>':'';
 }
@@ -879,13 +1026,15 @@ function syncCoords(){
 }
 function manual(){
   placement=null;
+  if(loop){loop=null;playback(false)}
   if(step===5)$('scenario').value='still';
   else {playback(false);startYaw=yaw;startPitch=pitch}
+  requestFollow(BOTH);
   [...$('choices').children].forEach(b=>b.classList.remove('active'));
 }
 $('edit').onclick=()=>{$('coords').hidden=!$('coords').hidden;syncCoords()};
 $('close').onclick=()=>$('coords').hidden=true;
-$('scenario').onchange=()=>{if($('scenario').value==='still'){playback(false);draw()}else restart()};
+$('scenario').onchange=()=>{loop=null;if($('scenario').value==='still'){playback(false);draw()}else restart()};
 $('play').onclick=()=>playback(!playing);
 $('reset').onclick=restart;
 $('frame').onclick=()=>{playback(false);tick();draw()};
@@ -901,6 +1050,7 @@ function near([x,y]){
 }
 $('world').onpointerdown=e=>{
   if(!e.isPrimary)return;
+  e.currentTarget.focus({preventScroll:true});
   const q=local(e),hit=near(q);
   e.currentTarget.setPointerCapture(e.pointerId);
   drag={q,hit,start:hit&&hit.p.slice(),v:inspector,vertical:e.shiftKey||inspector.e>=-8};
@@ -921,6 +1071,7 @@ $('world').onpointermove=e=>{
     hit.p[0]=clamp(start[0]+d[0],-1500,1500);hit.p[1]=clamp(start[1]+d[1],-1500,1500);
     hit.p[2]=clamp(start[2]+d[2],half,1500);
     if(step===4)carry=[pc.slice(),target.slice(),startPitch];
+    requestFollow(BOTH);
     draw();
   }else{
     // Orbit the inspector only. Preserve the current pivot and zoom, including preset views.
@@ -942,33 +1093,63 @@ $('world').onpointermove=e=>{
 };
 $('world').onlostpointercapture=e=>{
   if(!e.isPrimary)return;
-  if(drag?.moved&&drag.hit&&step===1)runTrial();
+  if(drag?.moved&&drag.hit)requestFollow(BOTH);
   drag=null;
 };
 $('world').onwheel=e=>{
   e.preventDefault();
   if(drag)return;
-  const next=clamp(zoom*Math.exp(-e.deltaY*.001),.55,2.8);
+  const pixels=e.deltaY*(e.deltaMode===1?24:e.deltaMode===2?inspector.h:1);
+  const next=clamp(zoom*Math.exp(-pixels*.0015),.15,4);
   if(placement)placement.scale*=next/zoom;
   zoom=next;
   drawWorld(measure());
 };
 $('detail').ontoggle=()=>draw();
+const held=new Set();
+function controlsFocused(el){
+  return el.isContentEditable||el.matches('input,select,textarea');
+}
 window.onkeydown=e=>{
-  if(e.target.closest('input,select,button,summary'))return;
-  if(e.code==='Space'&&step===5){e.preventDefault();playback(!playing)}
+  if(e.metaKey||e.ctrlKey||e.altKey||controlsFocused(e.target))return;
+  if(['KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
+    e.preventDefault();held.add(e.code);return;
+  }
+  if(e.target.closest('button,summary'))return;
+  if(e.code==='Space'&&(step===5||loop)){e.preventDefault();playback(!playing)}
   if(e.key==='ArrowRight'&&step<5)go(step+1);
   if(e.key==='ArrowLeft'&&step>0)go(step-1);
 };
+window.addEventListener('keyup',e=>held.delete(e.code));
+window.addEventListener('blur',()=>held.clear());
+document.addEventListener('visibilitychange',()=>held.clear());
+document.addEventListener('focusin',e=>{if(controlsFocused(e.target))held.clear()});
+function moveView(seconds){
+  if(!held.size||drag)return false;
+  const dx=Number(held.has('KeyD'))-Number(held.has('KeyA'));
+  const dy=Number(held.has('KeyW'))-Number(held.has('KeyS'));
+  if(!dx&&!dy)return false;
+  const v=inspector;
+  const shift=add(mul(v.right,dx),mul(v.top,dy));
+  const speed=clamp(v.h*.85,275,600)/v.scale;
+  const origin=along(v.origin,shift,speed*seconds/Math.hypot(dx,dy));
+  placement={origin,a:v.a,scale:v.scale,w:v.w,h:v.h};
+  return true;
+}
 let last=0,acc=0;
 function animate(ms){
-  if(playing){
-    acc+=Math.min((ms-last)/1000,.1)*(step===5?+$('rate').value:step===1 ? .45 : 1);
-    if(acc>=dt){
-      while(acc>=dt&&playing){step===5?tick():lessonTick();acc-=dt}
-      draw();
+  const seconds=Math.min((ms-last)/1000,.1);
+  const moved=moveView(seconds);
+  let changed=false;
+  if(playing||preview){
+    const rate=playing&&step===5?+$('rate').value:1;
+    acc+=seconds*rate;
+    while(acc>=dt&&(playing||preview)){
+      if(playing)tick();else lessonTick();
+      acc-=dt;changed=true;
     }
   }else acc=0;
+  if(changed)draw();else if(moved)drawWorld(measure());
   last=ms;requestAnimationFrame(animate);
 }
 go(0);

@@ -232,6 +232,12 @@ body.fan .legend span:last-child{display:inline}
 <div class="section"><h2 data-icon="sliders">카메라 설정</h2><button id="defaults" class="ghost" data-icon="reset">기본값</button></div>
 <div id="sliders"></div>
 <hr>
+<div class="row" style="gap:14px;accent-color:var(--mint)">
+  <b>월드 뷰 회전</b>
+  <label><input type="checkbox" id="invertX"> 좌우 반전</label>
+  <label><input type="checkbox" id="invertY"> 상하 반전</label>
+</div>
+<hr>
 <div id="curveHome"><div id="chart"><div class="between"><h2>기울기 그래프</h2><span id="readout"></span></div>
 <div class="plot"><canvas id="curve" aria-label="Pitch 차이각에 따른 보정각 편집"></canvas></div>
 <div class="between"><small>점을 드래그해 조절 · 더블클릭으로 추가/삭제</small><button class="ghost" id="restore" title="커브 초기화" aria-label="커브 초기화" data-icon="reset"></button></div></div></div>
@@ -352,7 +358,7 @@ function tag(c,str,[x,y],color){
 function ring(p,r,a=0,b=360,n=64){
   return Array.from({length:n+1},(_,i)=>along(p,forward(a+(b-a)*i/n),r));
 }
-let inspector,hits,placement;
+let inspector,hits,placement,diagramView=0;
 function camera(id,m){
   const {c,w,h}=surface(id),game=id==='game';
   // Keep the world view still while a character is being positioned.
@@ -369,7 +375,10 @@ function camera(id,m){
   const origin=game?m.cam:(fixed?.origin??center),focus=w/(2*Math.tan(fov*rad/2));
   const points=[pc,target,m.cam].map(p=>sub(p,origin));
   const extent=(dir,pad,min)=>Math.max(min,...points.map(p=>Math.abs(dot(p,dir))+pad));
-  const scale=fixed?.scale??zoom*Math.min(w/(2*extent(right,138,690)),(h-65)/(2*extent(top,136,step===1&&view===1?712:335)));
+  const autoScale=zoom*Math.min(w/(2*extent(right,138,690)),(h-65)/(2*extent(top,136,step===1&&view===1?712:335)));
+  // Let the chosen scale hold until a large turn brings an object near the viewport edge.
+  const limit=zoom*Math.min((w-30)/(2*extent(right,120,1)),(h-52)/(2*extent(top,134,1)));
+  const scale=fixed?.orbit?Math.min(fixed.scale,limit*fixed.padding):fixed?.scale??autoScale;
   const depth=p=>dot(sub(p,origin),f);
   const size=p=>game?focus/depth(p):scale;
   function project(p){
@@ -386,7 +395,7 @@ function camera(id,m){
     }
     path(c,[project(p),project(q)],color,width,null,dash);
   }
-  return {c,w,h,a,e,project,depth,size,scale,line,game,right,top,f,origin};
+  return {c,w,h,a,e,project,depth,size,scale,line,game,right,top,f,origin,limit};
 }
 function ground(v){
   const {c,w,h,game,a,e,origin,line,scale}=v;
@@ -510,7 +519,7 @@ function rig(v,m){
 }
 function diagram(v,m){
   const {c,project:P,line}=v;
-  const yawMode=view===1||(view!==2&&(step<2||step===5));
+  const yawMode=diagramView===1||(diagramView!==2&&(step<2||step===5));
   const polar=(a,d)=>along(pc,forward(a),d);
   const flat=polar(m.bearing,m.distance),end=polar(m.bearing,m.run),high=height(end,m.z);
   if(yawMode){
@@ -528,7 +537,7 @@ function diagram(v,m){
       if(step===1&&m.over)path(c,ring(pc,r,yaw+m.dy-m.over,yaw+m.dy).map(P),red,3.8);
     }
     const [x,y]=P(polar(yaw+m.dy*.5,r+72));
-    const bump=view===1?(m.dy>=0?-44:44):0;
+    const bump=v.e<=-75?(m.dy>=0?-44:44):0;
     if(bump)path(c,[[x,y],[x+bump,y-4]],gold+'99',1);
     tag(c,deg(Math.abs(m.dy)),[x+bump,y-4],gold);
     const [cx,cy]=P(central);
@@ -569,7 +578,7 @@ function drawWorld(m){
     }
     const [x,y]=P(isCam?along(p,forward(yaw,pitch),-67):p);
     const offset=v.scale*(isCam?58:half)+22;
-    if(view===1){
+    if(v.e<=-75){
       const horizontal=x>w*.74||(p===target&&x<w*.5)?-1:1;
       nameTag([x+horizontal*(v.scale*52+43),y]);
       continue;
@@ -640,7 +649,11 @@ function graphPose(i=2){
 }
 function setView(index){
   placement=null;
-  view=index;zoom=1;az=-48;elev=34;
+  diagramView=index;zoom=1;az=-48;elev=34;
+  markView(index);
+}
+function markView(index){
+  view=index;
   [...$('views').children].forEach((b,i)=>b.classList.toggle('active',i===index));
 }
 function go(index){
@@ -729,6 +742,7 @@ function setValue(id,n){
 slider('angle','Yaw 허용각 ±',45,1);slider('ys','Yaw InterpSpeed',15,.1);slider('ps','Pitch InterpSpeed',15,.1);
 $('restore').onclick=()=>{keys=factoryCurve();draw()};
 $('defaults').onclick=()=>{
+  $('invertX').checked=$('invertY').checked=false;
   for(const [id,n] of Object.entries(initial))setValue(id,n);
   keys=factoryCurve();if(step===1){yaw=startYaw;runTrial()}draw();
 };
@@ -889,7 +903,7 @@ $('world').onpointerdown=e=>{
   if(!e.isPrimary)return;
   const q=local(e),hit=near(q);
   e.currentTarget.setPointerCapture(e.pointerId);
-  drag={q,hit,start:hit&&hit.p.slice(),v:inspector,az:inspector.a,elev:-inspector.e,vertical:e.shiftKey||view===2};
+  drag={q,hit,start:hit&&hit.p.slice(),v:inspector,vertical:e.shiftKey||inspector.e>=-8};
 };
 $('world').onpointermove=e=>{
   if(!e.isPrimary)return;
@@ -907,19 +921,38 @@ $('world').onpointermove=e=>{
     hit.p[0]=clamp(start[0]+d[0],-1500,1500);hit.p[1]=clamp(start[1]+d[1],-1500,1500);
     hit.p[2]=clamp(start[2]+d[2],half,1500);
     if(step===4)carry=[pc.slice(),target.slice(),startPitch];
+    draw();
   }else{
-    placement=null;
-    if(view!==0)setView(0);
-    az=drag.az+dx*.35;elev=clamp(drag.elev-dy*.32,0,90);
+    // Orbit the inspector only. Preserve the current pivot and zoom, including preset views.
+    if(!drag.moved){
+      markView(0);
+      az=v.a;elev=-v.e;
+      if(!placement?.orbit){
+        placement={origin:v.origin,scale:v.scale,w:v.w,h:v.h,orbit:true,padding:Math.max(1,v.scale/v.limit)};
+      }
+    }
+    // Relative deltas let the user reverse immediately at the top or bottom limit.
+    const gain=clamp(120/v.h,.19,.32);
+    az=wrap(az+dx*gain*($('invertX').checked?-1:1));
+    elev=clamp(elev+dy*gain*($('invertY').checked?-1:1),0,90);
+    drag.q=q;
+    drawWorld(measure());
   }
-  drag.moved=true;draw();
+  drag.moved=true;
 };
 $('world').onlostpointercapture=e=>{
   if(!e.isPrimary)return;
   if(drag?.moved&&drag.hit&&step===1)runTrial();
   drag=null;
 };
-$('world').onwheel=e=>{e.preventDefault();placement=null;zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.55,2.8);draw()};
+$('world').onwheel=e=>{
+  e.preventDefault();
+  if(drag)return;
+  const next=clamp(zoom*Math.exp(-e.deltaY*.001),.55,2.8);
+  if(placement)placement.scale*=next/zoom;
+  zoom=next;
+  drawWorld(measure());
+};
 $('detail').ontoggle=()=>draw();
 window.onkeydown=e=>{
   if(e.target.closest('input,select,button,summary'))return;

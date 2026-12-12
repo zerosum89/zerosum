@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카메라는 어떻게 따라갈까?</title>
+<style>
+:root{color-scheme:dark;--bg:#0c0f16;--panel:#151a24;--edge:#2b3241;--light:#eef2fc;--muted:#a0acc1;--mint:#5ee3c2;--pc:#55caff;--target:#ff8177;--yaw:#ffc364;--pitch:#bca5ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--light);font:14px/1.5 'Segoe UI','Malgun Gothic',sans-serif;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit;letter-spacing:inherit}
+button,select{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#202735;border:1px solid #343e50;border-radius:8px;cursor:pointer;height:35px;padding:0 12px;font-weight:600;font-size:13px;white-space:nowrap}
+button:hover,select:hover{background:#303a4d;color:white}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button:disabled{opacity:.38;cursor:default}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+header,.row,.between,.group,h1,h2,.hint,.section,.stat{display:flex;align-items:center}
+header,.between{justify-content:space-between}
+header{min-height:72px;gap:14px;flex-wrap:wrap;padding:13px 0}
+.wrap{max-width:1830px;margin:auto;padding:0 clamp(14px,1.8vw,34px) 18px}
+h1,h2,p,h3{margin:0}
+h1{font-size:clamp(18px,1.48vw,25px);letter-spacing:-.055em;gap:11px}
+h1 svg{color:var(--mint);width:30px;height:30px}
+h2{font-size:15px;gap:8px;letter-spacing:-.035em}
+h2 svg{color:var(--muted);width:18px;height:18px}
+.row{gap:8px;flex-wrap:wrap}
+#play{background:var(--mint);color:#082624;min-width:90px;border-color:transparent}
+#play:hover{background:#9af1d8}
+.icon{width:35px;padding:0}
+.ghost{background:none;border:0;color:var(--muted);padding:0 7px;height:30px;font-size:12px}
+.divider{width:1px;height:22px;background:var(--edge);margin:0 5px}
+main{display:grid;gap:15px;grid-template-columns:minmax(0,1fr) clamp(365px,31vw,534px)}
+.left,.right{display:flex;flex-direction:column;gap:15px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:14px;overflow:hidden}
+.section{justify-content:space-between;padding:12px 17px;min-height:48px;gap:6px}
+.group{background:#0e131e;padding:3px;border-radius:8px;gap:2px}
+.group button{height:27px;background:none;border:0;color:var(--muted);font-size:12px;padding:0 12px;border-radius:6px}
+.group button:hover{color:white}
+.group button.active{background:#313b50;color:#fff}
+.world{display:flex;flex:1;flex-direction:column}
+.stage{position:relative;min-height:clamp(360px,46vh,700px);flex:1;background:#101725;border-block:1px solid var(--edge);overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.stage canvas,#curve{touch-action:none;position:absolute;inset:0}
+#world{cursor:grab}
+#world:active{cursor:grabbing}
+.hint{font-size:12px;color:var(--muted);gap:7px}
+.hint svg{width:15px}
+#status{position:absolute;left:16px;top:15px;display:flex;gap:16px;pointer-events:none}
+.stat{gap:7px;font-size:12px;color:#c4cfde}
+.stat b{font:600 16px Consolas,monospace;letter-spacing:-.05em}
+.yaw{color:var(--yaw)}.pitch{color:var(--pitch)}.pc{color:var(--pc)}.target{color:var(--target)}
+#edit{position:absolute;right:14px;top:12px;background:#1c2535ee;height:31px;font-size:12px}
+#coords{position:absolute;right:14px;top:50px;background:#121923fa;border:1px solid #414f66;box-shadow:0 10px 32px #0006;border-radius:10px;padding:15px;width:min(328px,95%);z-index:3}
+.coord{display:grid;grid-template-columns:43px repeat(3,1fr);gap:6px;align-items:center;margin:8px 0;text-align:center}
+input[type=number]{min-width:0;width:100%;height:30px;background:#0e1420;border:1px solid var(--edge);border-radius:6px;text-align:center}
+#coords p{margin:8px 0}
+.worldfoot{padding:11px 16px;gap:10px;flex-wrap:wrap}
+.legend{gap:13px;font-size:12px;color:#c2ccda}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:currentColor}
+.gameview{aspect-ratio:16/9;position:relative;overflow:hidden}
+.gameview canvas{position:absolute}
+.game .section{min-height:46px;padding-block:10px}
+.spec{color:var(--muted);font-size:12px;word-spacing:1px}
+.settings{padding:0 18px 15px;flex:1;display:flex;flex-direction:column}
+.settings .section{padding:11px 0 9px}
+.slider{display:grid;grid-template-columns:115px 1fr 58px;gap:12px;align-items:center;font-size:13px;font-weight:500;height:38px}
+.slider input[type=range]{margin:0;width:100%;min-width:0;appearance:none;height:5px;border-radius:10px;background:linear-gradient(to right,currentColor var(--v),#343e50 var(--v));cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;background:currentColor;border:2px solid #f9fbff;border-radius:100%}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;background:currentColor;border:2px solid white;border-radius:100%}
+.value{display:flex;align-items:center;justify-content:center;background:#0e1420;border:1px solid var(--edge);border-radius:6px;height:29px;font:600 13px Consolas,monospace}
+.value input[type=number]{height:24px;background:none;border:0;appearance:textfield}
+.value input::-webkit-inner-spin-button{appearance:none}
+#angleNum{width:30px}
+hr{border:0;border-top:1px solid var(--edge);width:100%;margin:14px 0}
+.plot{flex:1;position:relative;min-height:156px;margin:6px -4px 4px}
+#curve{cursor:crosshair}
+small,.small{font-size:12px;color:var(--muted)}
+#readout{font:600 13px Consolas,monospace;color:var(--pitch)}
+.guide{padding:0 18px 16px}
+.guide .section{padding:12px 0}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.steps button{height:40px;padding:0 3px;color:#acb7cb;font-weight:600;background:#1c2330;border:1px solid #2a3344}
+.steps button.active{background:#173332;color:var(--mint);border-color:#3e9986}
+.steps i{font:600 12px Consolas,monospace;opacity:.8}
+.lesson{padding-top:17px;display:grid;grid-template-columns:1fr minmax(214px,34%);gap:20px;align-items:center;min-height:140px}
+.lesson h3{font-size:17px;letter-spacing:-.04em}
+.lesson p{font-size:14px;color:#b2bfd1;line-height:1.7;margin-top:6px;word-break:keep-all}
+.math{background:#10151f;padding:10px 14px;border-radius:9px;font-size:13px;color:#b6c2d6}
+.math .between{gap:5px;line-height:2}
+.math b{font:600 14px Consolas,monospace;color:#edf4ff}
+.math div:last-child{border-top:1px solid var(--edge);margin-top:4px;padding-top:4px;color:var(--mint)}
+.math div:last-child b{color:inherit}
+#count{font:13px Consolas,monospace;color:var(--muted)}
+#next,#prev{width:29px;height:28px}
+@media(min-width:1500px){.slider{height:42px}.plot{min-height:185px}.lesson p{font-size:15px}.steps button{font-size:14px}.lesson{min-height:154px}}
+@media(max-width:1140px){main{grid-template-columns:minmax(0,1fr) 342px;gap:10px}.stepname{font-size:12px}.steps button{gap:4px}.lesson{gap:10px;grid-template-columns:1fr 196px}.lesson p{font-size:13px}.settings{padding-inline:14px}.slider{gap:7px}.worldfoot{justify-content:center}.guide{padding-inline:12px}.stage{min-height:360px}}
+@media(max-width:940px){main{display:flex;flex-direction:column}.left,.right{display:contents}.world{order:1}.game{order:2}.guide{order:3}.settings{order:4}.stage{min-height:390px}.plot{min-height:220px}.gameview{max-width:640px;margin:auto}header{justify-content:center}.worldfoot{justify-content:space-between}}
+@media(max-width:620px){.wrap{padding:0 8px 14px}.section{padding-inline:10px}.lesson{grid-template-columns:1fr}.steps button{flex-direction:column;height:54px;gap:1px}.stepname{font-size:11px}.worldfoot{justify-content:center}.group button{padding:0 7px}.stage{min-height:340px}header .row{gap:5px;justify-content:center}header button,header select{padding:0 6px}header .divider{display:none}#play{min-width:62px}#status{gap:8px;left:8px}.stat b{font-size:13px}.stat{font-size:11px;gap:3px}#edit{right:6px;padding:0 6px}.hint{font-size:11px}.stat span{display:none}}
+
+[hidden]{display:none!important}
+body{background:radial-gradient(ellipse at 15% 0,#192338 0,transparent 63%),#0d111b}
+.wrap{max-width:1640px}
+h1 small{padding:4px 10px;background:#1b3c3c;color:var(--mint);border-radius:7px;font-size:13px;letter-spacing:-.02em}
+#next,#prev{height:38px;width:auto;font-size:14px}
+#next{background:var(--mint);color:#0c302b;border-color:transparent;padding-inline:19px}
+#next:hover{background:#9af1d8}
+.steps{grid-template-columns:repeat(6,1fr);margin:0 0 15px;gap:8px}
+.steps button{height:51px;font-size:15px;border-radius:10px;gap:9px}
+.steps i{background:#2f384a;color:#ced8ed;font:700 13px/26px 'Segoe UI';width:26px;border-radius:20px}
+.steps .active i{background:var(--mint);color:#0c2421;opacity:1}
+main{grid-template-columns:minmax(0,1fr) clamp(370px,33vw,500px)}
+.stage{min-height:clamp(340px,45vh,630px)}
+.guide{padding:16px 19px}
+#prompt{color:#bdcbdf;font-size:14px}
+#choices,#free{margin-top:13px}
+#choices button{height:44px;font-size:16px;flex:1;border-radius:10px}
+#choices button.active{background:#303d59;color:white;border-color:#8aa5dd}
+#result{padding:11px 14px;background:#101622;border-radius:9px;color:#dfebff;margin-top:13px;font-size:16px;line-height:1.55;word-break:keep-all}
+.lesson{padding:clamp(16px,1.6vw,28px);display:block;flex:1}
+.lesson h3{font-size:clamp(21px,1.7vw,27px);line-height:1.38;word-break:keep-all}
+.lesson p{font-size:clamp(16px,1.23vw,20px);line-height:1.72;margin-top:13px;color:#c9d5e7}
+#count{font:700 13px 'Segoe UI','Malgun Gothic';color:var(--mint);margin-bottom:10px;letter-spacing:.02em}
+#demo{margin-top:14px}
+#demo svg{display:block;width:100%;height:clamp(95px,14vh,162px);stroke:none}
+#demo text{font:600 14px 'Segoe UI','Malgun Gothic';fill:#e3edff;text-anchor:middle}
+#learnControl{margin-top:12px}
+#learnControl .slider{grid-template-columns:110px 1fr 58px}
+#detail{margin-top:15px}
+summary{cursor:pointer;color:#c4d1e5;padding:14px 18px;font-weight:600;font-size:14px}
+.more{display:grid;grid-template-columns:1fr 1fr;padding:0 6px 10px;gap:15px}
+#formula{margin:14px 0;font-size:14px;color:#d0d9e8}
+#chart{margin-top:12px}
+#chart .plot{height:180px}
+#edit{display:none}
+body.free #edit{display:flex}
+body:not(.free) .spec{display:none}
+
+@media(max-width:1110px){.steps button{font-size:13px}.lesson{padding:16px}main{grid-template-columns:minmax(0,1fr) 347px}#choices button{font-size:14px;padding:0 8px}#prompt{font-size:12px}.guide{padding:12px}#result{font-size:14px}}
+@media(max-width:940px){
+  .steps{gap:4px}.steps button{flex-direction:column;height:64px;gap:3px}
+  .lesson{order:3}.guide{order:4}header{justify-content:space-between}
+  .more{grid-template-columns:1fr}.gameview{max-height:300px;max-width:534px}.stage{min-height:330px}
+}
+@media(max-width:660px){
+  header{justify-content:center;gap:8px}.steps{grid-template-columns:repeat(3,1fr);margin-bottom:9px}
+  .steps button{height:38px;flex-direction:row}.steps i{font-size:11px;width:20px;line-height:20px}
+  #prompt{max-width:65%;text-align:right}.gameview{max-width:100%}.stage{min-height:276px}
+  #choices button{height:40px;font-size:13px}h1 small{display:none}.lesson p{font-size:16px}.worldfoot .hint{display:none}
+}
+
+body:not(.free) .legend span:last-child{display:none}
+body.fan .legend span:last-child{display:inline}
+.lesson p{font-size:clamp(16px,1.2vw,19px);line-height:1.64}
+#count{margin-bottom:6px}
+#demo:empty,#learnControl:empty{display:none}
+.value input[type=number]{width:37px}
+@media(min-width:941px) and (max-height:950px){
+  .lesson{padding:16px 20px}.lesson p{margin-top:9px}#demo{margin-top:6px}
+  #demo svg{height:102px}#learnControl{margin-top:3px}#chart .plot{min-height:125px;height:138px}
+  #chart{margin-top:6px}#chart .plot{margin-bottom:0}.stage{min-height:clamp(320px,43vh,400px)}
+}
+@media(min-width:941px) and (max-height:830px){
+  header{min-height:56px;padding:9px 0}.steps button{height:43px}.steps{margin-bottom:10px}
+  .section{padding:8px 13px;min-height:40px}.game .section{min-height:38px;padding:7px 14px}
+  .left,.right{gap:10px}.guide{padding:11px 16px}#result{padding:8px 12px;margin-top:9px;font-size:15px}
+  #choices,#free{margin-top:9px}#choices button{height:38px}.worldfoot{padding:8px 13px}
+  .lesson{padding:12px 16px}.lesson h3{font-size:21px}.lesson p{font-size:15px;line-height:1.55}
+  #demo svg{height:80px}#chart .plot{min-height:120px;height:120px}
+  #chart small{font-size:11px}#count{margin-bottom:4px}#detail{margin-top:10px}
+  main{grid-template-columns:minmax(0,1fr) clamp(347px,31vw,435px)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 12V7Q3 3 7 3H12 M20 3H25Q29 3 29 7V12 M29 20V25Q29 29 25 29H20 M12 29H7Q3 29 3 25V20" stroke-width="2.6"/><circle cx="16" cy="16" r="8"/><circle cx="16" cy="16" r="2.7" fill="currentColor"/></svg>카메라는 어떻게 따라갈까? <small>락온 카메라</small></h1>
+<div class="row"><button id="again" data-icon="reset">단계 초기화</button><span class="divider"></span><button id="prev" data-icon="prev">이전</button><button id="next">다음 단계</button></div>
+</header>
+<nav class="steps" aria-label="카메라의 동작 원리"></nav>
+<main>
+<div class="left">
+<section class="world panel">
+<div class="section"><h2 data-icon="cube">밖에서 본 모습</h2>
+<div class="row"><div class="group" id="views"><button class="active">비스듬히</button><button>위에서</button><button>옆에서</button></div><button id="fit" class="icon ghost" title="시점 초기화" aria-label="시점 초기화" data-icon="fit"></button></div></div>
+<div class="stage">
+<canvas id="world" aria-label="카메라와 PC, 대상의 위치 및 각도"></canvas>
+<div id="status"><div class="stat">좌우 <span>각도</span><b class="yaw" id="dy"></b></div><div class="stat">높이 <span>각도</span><b class="pitch" id="dp"></b></div></div>
+<button id="edit" data-icon="move">위치 편집</button>
+<div id="coords" hidden>
+<div class="between"><h2>캡슐 중점 좌표</h2><small>단위 cm</small><button id="close" class="ghost" aria-label="닫기" data-icon="close"></button></div>
+<div class="coord small"><span></span><span>X</span><span>Y</span><span>Z</span></div>
+<div id="positions"></div>
+<p class="small">좌표를 바꾸면 직접 배치로 전환합니다. 재생하면 두 캡슐은 그대로 있고 카메라가 따라갑니다.</p>
+</div>
+</div>
+<div class="worldfoot between">
+<div class="row legend"><span><i class="dot pitch"></i>카메라</span><span><i class="dot pc"></i>파랑이</span><span><i class="dot target"></i>빨강이</span><span><i class="dot yaw"></i>기다리는 범위</span></div>
+<div class="hint" data-icon="mouse">드래그 회전 · 휠 확대 · 친구를 끌어 이동</div>
+</div>
+</section>
+<section class="guide panel">
+<div class="between"><h2 data-icon="move">직접 해 보기</h2><span id="prompt"></span></div>
+<div id="choices" class="row"></div>
+<div id="free" hidden><div class="row">
+<select id="scenario" aria-label="이동 시나리오"><option value="both">함께 움직이기</option><option value="yaw">좌우 이동</option><option value="pitch">높이 변화</option><option value="orbit">파랑이 빙글빙글</option><option value="still">내가 놓은 자리</option></select>
+<span class="divider"></span>
+<button id="reset" class="icon" title="위치와 시간 초기화" aria-label="위치와 시간 초기화" data-icon="reset"></button>
+<button id="play" title="재생 또는 일시 정지 (Space)"></button>
+<button class="icon" id="frame" title="한 프레임 진행 (1/60초)" aria-label="한 프레임 진행" data-icon="step"></button>
+<select id="rate" aria-label="재생 속도"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1.0×</option><option value="2">2.0×</option></select>
+</div>
+</div>
+<div id="result" role="status"></div>
+</section>
+</div>
+<div class="right">
+<section class="game panel">
+<div class="section"><h2 data-icon="video">카메라가 보는 모습</h2><span class="spec">Arm 500 cm　·　FOV 65°</span></div>
+<div class="gameview"><canvas id="game" aria-label="카메라에서 본 16 대 9 화면"></canvas></div>
+</section>
+<section class="lesson panel">
+<div id="count"></div><h3 id="title"></h3><p id="desc"></p>
+<div id="demo"></div>
+<div id="plotHome"></div>
+<div id="learnControl"></div>
+</section>
+</div>
+</main>
+<details id="detail" class="panel"><summary>각도와 계산식 · 카메라 설정</summary>
+<div class="more"><section class="settings panel">
+<div class="section"><h2 data-icon="sliders">카메라 설정</h2><button id="defaults" class="ghost" data-icon="reset">기본값</button></div>
+<div id="sliders"></div>
+<hr>
+<div id="curveHome"><div id="chart"><div class="between"><h2>기울기 그래프</h2><span id="readout"></span></div>
+<div class="plot"><canvas id="curve" aria-label="Pitch 차이각에 따른 보정각 편집"></canvas></div>
+<div class="between"><small>점을 드래그해 조절 · 더블클릭으로 추가/삭제</small><button class="ghost" id="restore" title="커브 초기화" aria-label="커브 초기화" data-icon="reset"></button></div></div></div>
+</section>
+<div class="settings"><div class="section"><h2 data-icon="book">지금 이 순간의 계산</h2></div>
+<div id="math" class="math"></div><p id="formula"></p>
+<p class="small">파랑이는 PC, 빨강이는 대상이에요. 둘 다 반지름이 44 cm인 캡슐이에요. 카메라는 파랑이 중심에서 500 cm 떨어져 파랑이를 바라봐요. 가로 시야각은 65°예요. 그림에서 보라색 선은 카메라와 파랑이를 이어 줘요.</p></div>
+</div></details>
+</div>
+<script>
+'use strict';
+const $ = id=>document.getElementById(id);
+const paths={
+  play:'M6 4L20 12L6 20Z',pause:'M6 4H10V20H6Z M14 4H18V20H14Z',step:'M4 5L15 12L4 19Z M19 5V19',
+  reset:'M3 11a9 9 0 1 1 2 7 M3 4v7h7',prev:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',
+  move:'M12 2v20 M2 12h20 M8 6l4-4 4 4 M8 18l4 4 4-4 M6 8l-4 4 4 4 M18 8l4 4-4 4',
+  close:'M5 5l14 14 M19 5L5 19',fit:'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
+  cube:'M12 2L22 7.5V17L12 22L2 17V7.5Z M2 7.5L12 13L22 7.5 M12 13V22',
+  video:'M4 5H14Q16 5 16 7V17Q16 19 14 19H4Q2 19 2 17V7Q2 5 4 5Z M16 10L22 6V18L16 14',
+  book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
+  mouse:'M5 9a7 7 0 0 1 14 0V15a7 7 0 0 1-14 0Z M12 6V10',
+  sliders:'M3 6H8M12 6H21M3 12H14M18 12H21M3 18H6M10 18H21 M8 4H12V8H8Z M14 10H18V14H14Z M6 16H10V20H6Z'
+};
+function icon(key){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[key]+'" fill="'+(['play','pause','step'].includes(key)?'currentColor':'none')+'"/></svg>'}
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+const rad=Math.PI/180, clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x)), wrap=a=>((a+180)%360+360)%360-180;
+const sin=a=>Math.sin(a*rad),cos=a=>Math.cos(a*rad),atan=(y,x)=>Math.atan2(y,x)/rad;
+const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], up=[0,0,1];
+const forward=(yaw,pitch=0)=>[cos(yaw)*cos(pitch),sin(yaw)*cos(pitch),sin(pitch)];
+const along=(origin,dir,length)=>add(origin,mul(dir,length)), height=(p,d)=>along(p,up,d);
+const fmt=(n,places=1)=>String(Number(n.toFixed(places))), deg=n=>fmt(n)+'°',cm=n=>fmt(n)+' cm';
+const arm=500,fov=65,radius=44,half=92,dt=1/60;
+const initial={angle:12,ys:4,ps:3},cfg={...initial};
+const factoryCurve=()=>[[-90,-50],[-45,-36],[0,-12],[45,24],[90,44]];
+let keys=factoryCurve(),pc,target,yaw,pitch,t,playing=false,step=0,view=0,az=-48,elev=34,zoom=1;
+function sample(x){
+  for(let i=1;i<keys.length;i++){
+    const [a,b]=keys[i-1],[c,d]=keys[i];
+    if(x<=c)return b+(d-b)*clamp((x-a)/(c-a),0,1);
+  }
+  return keys.at(-1)[1];
+}
+// Unreal world axes in cm. The offset from the pivot is always opposite camera forward.
+function measure(){
+  const [x,y,z]=sub(target,pc),distance=Math.hypot(x,y),run=Math.max(0,distance-radius);
+  const bearing=distance>1e-7?atan(y,x):yaw;
+  const dy=wrap(bearing-yaw),over=dy-clamp(dy,-cfg.angle,cfg.angle);
+  const dp=atan(z,run),goal=sample(dp);
+  return {distance,run,z,bearing,dy,over,dp,goal,cam:along(pc,forward(yaw,pitch),-arm)};
+}
+const increment=(delta,speed)=>speed===0?0:Math.abs(delta)<.0001?delta:delta*clamp(dt*speed,0,1);
+function pose(){
+  if(drag?.hit)return;
+  const phase=t*54;
+  switch($('scenario').value){
+    case 'both':
+      pc=[80*sin(phase*.5),-76*sin(phase),half];
+      target=[620+100*sin(phase*.5),340*cos(phase)+95*sin(phase),half+95+92*sin(phase*1.5)];
+      break;
+    case 'yaw':pc=[0,0,half];target=[610,520*cos(phase),half];break;
+    case 'pitch':pc=[0,0,half+170-170*cos(phase)];target=[540,100,half+170+170*cos(phase)];break;
+    case 'orbit':target=[0,0,half];pc=mul(forward(196+phase),560);pc[2]=half;break;
+  }
+}
+function tick(){
+  t+=dt;pose();
+  const m=measure();
+  yaw=wrap(yaw+increment(m.over,cfg.ys));
+  pitch+=increment(m.goal-pitch,cfg.ps);
+}
+function playback(on){
+  playing=on;
+  $('play').innerHTML=icon(on?'pause':'play')+(on?'일시 정지':'재생');
+}
+function restart(){
+  placement=null;
+  playback(false);t=0;yaw=0;pitch=-10;
+  pc=[0,0,half];target=[620,340,half+95];pose();draw();
+}
+
+
+// Both views use the same world geometry. The inspection view is orthographic.
+const gold='#ffc364',lilac='#bea7ff',blue='#5dccff',red='#ff897c',mint='#62e5c4';
+function surface(id){
+  const canvas=$(id),c=canvas.getContext('2d'),w=canvas.clientWidth,h=canvas.clientHeight;
+  const dpr=Math.min(devicePixelRatio||1,2),width=Math.round(w*dpr),height=Math.round(h*dpr);
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+  c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.lineCap='round';c.lineJoin='round';
+  return {c,w,h};
+}
+function path(c,pts,stroke,width=1,fill=null,dash=[]){
+  if(pts.length<2||pts.some(p=>!p))return;
+  c.beginPath();c.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)c.lineTo(...pts[i]);
+  if(fill){c.closePath();c.fillStyle=fill;c.fill()}
+  if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([])}
+}
+function circle(c,p,r,fill,stroke,width=1){
+  if(!p||r<0)return;
+  c.beginPath();c.arc(...p,r,0,Math.PI*2);
+  if(fill){c.fillStyle=fill;c.fill()}
+  if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}
+}
+function label(c,str,[x,y],color,size=12,align='center',weight=500){
+  c.font=weight+' '+size+'px "Segoe UI","Malgun Gothic",sans-serif';c.textAlign=align;c.textBaseline='middle';
+  c.fillStyle=color;c.fillText(str,x,y);
+}
+function gradient(c,y0,y1,stops){
+  const g=c.createLinearGradient(0,y0,0,y1);stops.forEach(([n,s])=>g.addColorStop(n,s));return g;
+}
+function tag(c,str,[x,y],color){
+  c.font='bold 12px "Segoe UI","Malgun Gothic",sans-serif';
+  const width=c.measureText(str).width+18;
+  c.fillStyle='#0b101dea';c.strokeStyle=color+'73';c.lineWidth=1;c.beginPath();
+  c.roundRect(x-width/2,y-12,width,24,6);c.fill();c.stroke();
+  label(c,str,[x,y],color,12,'center',700);
+}
+function ring(p,r,a=0,b=360,n=64){
+  return Array.from({length:n+1},(_,i)=>along(p,forward(a+(b-a)*i/n),r));
+}
+let inspector,hits,placement;
+function camera(id,m){
+  const {c,w,h}=surface(id),game=id==='game';
+  // Keep the world view still while a character is being positioned.
+  if(placement&&(placement.w!==w||placement.h!==h)&&!game)placement=null;
+  const fixed=game?null:placement;
+  const a=game?yaw:fixed?.a??(view===2?m.bearing-90:view===1?0:az);
+  const e=game?pitch:view===1?-90:view===2?0:-elev;
+  const f=forward(a,e),right=forward(a+90),top=forward(a,e+90);
+  const center=add(pc,mul(add(sub(target,pc),sub(m.cam,pc)),.4));
+  if(step===4&&view===2)center[2]=pc[2]+(target[2]-pc[2])*.4;
+  if(step===1&&view===1&&m.distance<680&&pc[0]===0&&pc[1]===0){
+    center[0]=65;center[1]=0;
+  }
+  const origin=game?m.cam:(fixed?.origin??center),focus=w/(2*Math.tan(fov*rad/2));
+  const points=[pc,target,m.cam].map(p=>sub(p,origin));
+  const extent=(dir,pad,min)=>Math.max(min,...points.map(p=>Math.abs(dot(p,dir))+pad));
+  const scale=fixed?.scale??zoom*Math.min(w/(2*extent(right,138,690)),(h-65)/(2*extent(top,136,step===1&&view===1?712:335)));
+  const depth=p=>dot(sub(p,origin),f);
+  const size=p=>game?focus/depth(p):scale;
+  function project(p){
+    const d=sub(p,origin),k=size(p);
+    if(game&&dot(d,f)<2)return null;
+    return [w*.5+k*dot(d,right),h*.5+(game?0:17)-k*dot(d,top)];
+  }
+  function line(p,q,color,width=1,dash=[]){
+    if(game){
+      const u=depth(p),v=depth(q);
+      if(u<3&&v<3)return;
+      if(u<3)p=along(p,sub(q,p),(3-u)/(v-u));
+      if(v<3)q=along(q,sub(p,q),(3-v)/(depth(p)-v));
+    }
+    path(c,[project(p),project(q)],color,width,null,dash);
+  }
+  return {c,w,h,a,e,project,depth,size,scale,line,game,right,top,f,origin};
+}
+function ground(v){
+  const {c,w,h,game,a,e,origin,line,scale}=v;
+  if(game){
+    const focal=w/(2*Math.tan(fov*rad/2));
+    const horizon=h/2+focal*Math.tan(e*rad);
+    c.fillStyle=gradient(c,horizon-h,horizon,[[0,'#0a1126'],[.58,'#23365c'],[.91,'#597595'],[1,'#9bbccc']]);
+    c.fillRect(0,0,w,h);
+    for(let j=0;j<3;j++){
+      const pts=[[0,horizon+5]];
+      for(let i=0;i<=100;i++){
+        const t=a+atan((i/100-.5)*w,focal);
+        pts.push([i*w/100,horizon-h*(.14-j*.04+.038*sin(14*t+j*86)+.024*cos(t*38+j*61)+.012*sin(t*97))]);
+      }
+      path(c,[...pts,[w,horizon+5]],null,1,['#51668a','#374d70','#253954'][j]);
+    }
+    const below=origin[2]<0;
+    c.fillStyle=gradient(c,horizon,horizon+(below?-h:h),[[0,'#354963'],[.33,'#23334d'],[1,'#121c31']]);
+    c.fillRect(0,horizon,w,below?-horizon:h-horizon);
+  }else{
+    const haze=c.createRadialGradient(w*.48,h*.47,0,w*.48,h*.47,w*.7);
+    haze.addColorStop(0,'#203049');haze.addColorStop(1,'#0c111e');c.fillStyle=haze;c.fillRect(0,0,w,h);
+  }
+  const x=Math.round(origin[0]/100)*100,y=Math.round(origin[1]/100)*100;
+  const n=game?36:Math.min(85,Math.ceil(Math.max(w,h)/scale/100)+3);
+  for(let i=-n;i<=n;i++){
+    const b=x+i*100,d=y+i*100,k=n*100;
+    const ink=val=>val%500===0?'#839fc344':'#7a9cc426';
+    line([b,y-k,0],[b,y+k,0],ink(b));
+    line([x-k,d,0],[x+k,d,0],ink(d));
+  }
+  if(game){
+    const pts=[];
+    for(let i=0;i<32;i++){
+      const p=mul(forward(i*11.25),2600);
+      pts.push(p);
+      line(p,height(p,125),'#5e7799',3);
+      line(height(p,90),height(p,126),'#b0dcff',2);
+    }
+    for(let i=0;i<pts.length;i++)line(pts[i],pts[(i+1)%32],'#88aacc',1.5);
+  }else{
+    c.fillStyle=gradient(c,0,h,[[0,'#0e1423f5'],[.26,'#10162111'],[.7,'#10162100'],[1,'#0d13227f']]);
+    c.fillRect(0,0,w,h);
+  }
+}
+function shadow(v,p,color){
+  const {c,project:P,game,line}=v,foot=[p[0],p[1],0];
+  if(game&&v.depth(p)<100)return;
+  for(let i=0;i<6;i++)path(c,ring(foot,48+i*9).map(P),null,0,'#02061321');
+  if(!game||p[2]>=half){
+    path(c,ring(foot,64).map(P),color+'bb',1.5,color+'14');
+    path(c,ring(foot,75).map(P),color+'59',1);
+  }
+  if(p[2]>half+1&&!game)line(foot,height(p,-half),color+'94',1.4,[4,4]);
+}
+// Project the two spherical caps and shade the cylinder along its screen-space axis.
+function capsule(v,p,isPC){
+  const {c,project:P,size,game}=v,col=isPC?blue:red;
+  const top=height(p,half-radius),bottom=height(p,-half+radius),a=P(top),b=P(bottom),mid=P(p);
+  if(!a||!b||!mid)return;
+  const r=radius*size(p),r1=radius*size(top),r2=radius*size(bottom);
+  const l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  if(!game)hits.push({p,mid,r:Math.max(14,r),a,b});
+  const palette=isPC?['#b5f4ff','#5bd3ff','#239eea','#13509e','#0f356d']:['#ffd5b8','#ff9a79','#ff635a','#bb3248','#78263f'];
+  c.save();c.translate(...a);c.rotate(Math.atan2(a[0]-b[0],b[1]-a[1]));
+  const g=c.createLinearGradient(-r,0,r,0);
+  [0,.18,.44,.87,1].forEach((s,i)=>g.addColorStop(s,palette[[2,1,2,4,2][i]]));
+  c.beginPath();c.arc(0,0,r1,Math.PI,2*Math.PI);c.lineTo(r2,l);c.arc(0,l,r2,0,Math.PI);c.closePath();
+  c.shadowBlur=game?7:14;c.shadowColor=col+'55';c.fillStyle=g;c.fill();c.shadowBlur=0;
+  c.save();c.clip();
+  const gleam=c.createRadialGradient(-.36*r1,-.56*r1,0,0,0,1.32*r1);
+  gleam.addColorStop(0,palette[0]);gleam.addColorStop(.48,palette[1]+'a0');gleam.addColorStop(1,palette[2]+'00');
+  c.fillStyle=gleam;c.fillRect(-r1,-r1,2*r1,2.4*r1);
+  const shade=gradient(c,l-r2*.3,l+r2,[[0,'#00000000'],[1,palette[4]+'e0']]);
+  c.fillStyle=shade;c.fillRect(-r2,l-r2*.3,r2*2,r2*1.31);c.restore();
+  c.strokeStyle=palette[0]+'d9';c.lineWidth=1;c.stroke();c.restore();
+  if(l>r*.3){
+    const front=atan(v.origin[1]-p[1],v.origin[0]-p[0]);
+    const side=game?front:v.a+180;
+    for(const d of [-4,4])path(c,ring(height(p,d),radius,side-90,side+90,30).map(P),'#fff9',1);
+  }
+  if((!game||!isPC)&&l>r*.65){
+    c.save();c.translate(...a);c.rotate(Math.atan2(a[0]-b[0],b[1]-a[1]));
+    for(const sign of [-1,1]){
+      circle(c,[r*.34*sign,-.06*r],r*.134,'#142438');
+      circle(c,[r*.34*sign-.035*r,-.10*r],r*.042,'white');
+      circle(c,[r*.57*sign,.19*r],r*.115,'#ffcfb8ac');
+    }
+    c.strokeStyle='#172534';c.lineWidth=Math.max(1.4,r*.085);c.beginPath();
+    c.arc(0,r*.08,r*.25,.15*Math.PI,.85*Math.PI);c.stroke();c.restore();
+  }
+  if(!game)circle(c,mid,3.8,'white','#142239',1.5);
+  else if(!isPC){
+    const [x,y]=mid,s=7;
+    path(c,[[x,y-s],[x+s,y],[x,y+s],[x-s,y],[x,y-s]],'#401f29',3);
+    path(c,[[x,y-s],[x+s,y],[x,y+s],[x-s,y],[x,y-s]],'#fff',1.6);
+  }
+}
+function rig(v,m){
+  const {c,project:P,depth,line}=v,p=m.cam,f=forward(yaw,pitch),u=forward(yaw,pitch+90),r=forward(yaw+90);
+  const point=(x,y,z)=>add(along(p,f,x),add(mul(r,y),mul(u,z)));
+  const frame=d=>[[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b])=>point(d,a*d*Math.tan(fov*rad/2),b*d*Math.tan(fov*rad/2)*9/16));
+  const quad=frame(255);
+  for(let i=0;i<4;i++){
+    path(c,[p,quad[i],quad[(i+1)%4]].map(P),'#baa1ff65',1,'#a487ff10');
+  }
+  line(p,pc,lilac,1.7,[6,5]);
+  function box(x,y,z,dx,dy,dz){
+    const corners=Array.from({length:8},(_,i)=>point(x+(i&1?dx:-dx),y+(i&2?dy:-dy),z+(i&4?dz:-dz)));
+    const faces=[[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]];
+    faces.map((ids,i)=>({points:ids.map(k=>corners[k]),ink:['#382c72','#b49cff','#6651ae','#413175','#9b78f6','#8664e7'][i]}))
+      .sort((a,b)=>b.points.reduce((s,q)=>s+depth(q),0)-a.points.reduce((s,q)=>s+depth(q),0))
+      .forEach(face=>path(c,face.points.map(P),'#c7baff',1,face.ink));
+  }
+  box(-69,0,0,43,44,33);box(-68,0,43,21,23,10);
+  for(let d=-27;d<1;d+=3){
+    const pts=Array.from({length:32},(_,i)=>point(d,28*cos(i*11.25),28*sin(i*11.25)));
+    path(c,pts.map(P),d===0||d===-21?lilac:'#64519c',1,d===0?'#181639':'#4b3c80');
+  }
+  circle(c,P(p),3,'#efeaff');
+}
+function diagram(v,m){
+  const {c,project:P,line}=v;
+  const yawMode=view===1||(view!==2&&(step<2||step===5));
+  const polar=(a,d)=>along(pc,forward(a),d);
+  const flat=polar(m.bearing,m.distance),end=polar(m.bearing,m.run),high=height(end,m.z);
+  if(yawMode){
+    const len=clamp(m.distance+80,470,880);
+    const wedge=[pc,...ring(pc,len,yaw-cfg.angle,yaw+cfg.angle)];
+    if(step!==0)path(c,wedge.map(P),gold+'a0',1.2,'#ffb73d1a');
+    const central=polar(yaw,len+66);
+    line(pc,central,'#ccd7ea',1.6,[7,5]);
+    path(c,[polar(yaw-1.2,len+42),central,polar(yaw+1.2,len+42)].map(P),'#dbeaff',2);
+    const r=Math.min(315,Math.max(180,m.distance*.52));
+    line(pc,flat,red,1.9);line(flat,target,red,1.6,[4,4]);
+    if(Math.abs(m.dy)>.1){
+      path(c,[pc,...ring(pc,r,yaw,yaw+m.dy)].map(P),null,0,'#ffc36426');
+      path(c,ring(pc,r,yaw,yaw+m.dy).map(P),gold,2.5);
+      if(step===1&&m.over)path(c,ring(pc,r,yaw+m.dy-m.over,yaw+m.dy).map(P),red,3.8);
+    }
+    const [x,y]=P(polar(yaw+m.dy*.5,r+72));
+    const bump=view===1?(m.dy>=0?-44:44):0;
+    if(bump)path(c,[[x,y],[x+bump,y-4]],gold+'99',1);
+    tag(c,deg(Math.abs(m.dy)),[x+bump,y-4],gold);
+    const [cx,cy]=P(central);
+    if(step===0&&Math.abs(m.dy)>10&&cx>40&&cx<v.w-40&&cy>60)label(c,'카메라 정면',[cx,cy-14],'#c8d4e7',12);
+  }else{
+    path(c,[pc,end,high].map(P),lilac,1.8,'#bca5ff14');
+    line(end,high,red,2.2,[4,4]);line(high,target,'#ffcdc4',1.6,[3,3]);
+    line(pc,end,blue,2);circle(c,P(end),3,blue);circle(c,P(high),3,red);
+    if(step===3||step===4){
+      const goalCamera=along(pc,forward(yaw,m.goal),-arm);
+      line(pc,goalCamera,mint,2,[5,5]);
+      circle(c,P(goalCamera),7,'#123630',mint,2);
+      const [gx,gy]=P(goalCamera);
+      tag(c,'목표 '+deg(m.goal),[clamp(gx,49,v.w-49),clamp(gy+(m.goal>=startPitch?44:-46),52,v.h-15)],mint);
+    }
+    const arc=Array.from({length:41},(_,i)=>along(pc,forward(m.bearing,m.dp*i/40),Math.min(260,m.run*.46)));
+    path(c,arc.map(P),lilac,2.6);
+    const [x,y]=P(along(pc,forward(m.bearing,m.dp/2),Math.max(130,m.run*.41)));
+    if(v.w>500)tag(c,deg(m.dp),[x,y-(m.dp>=0?32:49)],lilac);
+    const [hx,hy]=P(polar(m.bearing,m.run*.56));
+    tag(c,cm(m.run),[hx,hy+23],blue);
+    if(Math.abs(m.z)>10){
+      const [zx,zy]=P(height(end,m.z*.5));const dx=2*radius*v.scale+42;
+      tag(c,cm(m.z),[zx+dx<v.w-40?zx+dx:zx-46,zy],red);
+    }
+  }
+}
+function drawWorld(m){
+  const v=inspector=camera('world',m),{c,w,h,project:P,depth}=v;
+  hits=[];ground(v);shadow(v,pc,blue);shadow(v,target,red);diagram(v,m);
+  const objects=[[m.cam,'카메라',lilac],[pc,'파랑이',blue],[target,'빨강이',red]].sort((a,b)=>depth(b[0])-depth(a[0]));
+  for(const [p] of objects)p===m.cam?rig(v,m):capsule(v,p,p===pc);
+  for(const [p,name,color] of objects){
+    const isCam=p===m.cam;
+    function nameTag(pos){
+      tag(c,name,pos,color);
+      if(!isCam)hits.find(hit=>hit.p===p).label=pos;
+    }
+    const [x,y]=P(isCam?along(p,forward(yaw,pitch),-67):p);
+    const offset=v.scale*(isCam?58:half)+22;
+    if(view===1){
+      const horizontal=x>w*.74||(p===target&&x<w*.5)?-1:1;
+      nameTag([x+horizontal*(v.scale*52+43),y]);
+      continue;
+    }
+    if(isCam&&(step===3||step===4)&&view!==1&&m.goal<startPitch){
+      tag(c,name,[clamp(x,31,w-31),Math.min(h-18,y+offset)],color);continue;
+    }
+    const yy=y-offset<54?y+offset:y-offset;
+    nameTag([clamp(x,31,w-31),clamp(yy,15,h-15)]);
+  }
+  if(w<510)return;
+  const center=[44,h-43];
+  for(const [axis,color,name] of [[[1,0,0],red,'X'],[[0,1,0],mint,'Y'],[up,blue,'Z']]){
+    const dx=dot(axis,v.right),dy=-dot(axis,v.top);
+    if(Math.hypot(dx,dy)<.1)continue;
+    path(c,[center,[44+dx*24,h-43+dy*24]],color,1.6);
+    label(c,name,[44+dx*34,h-43+dy*34],color,11,'center',700);
+  }
+  circle(c,center,3,'#dce5ff');
+  const length=100*v.scale;
+  path(c,[[w-18,h-24],[w-18,h-20],[w-18-length,h-20],[w-18-length,h-24]],'#9aaac3',1.2);
+  label(c,'1 m',[w-18-length/2,h-33],'#abbad2',11);
+}
+function drawGame(m){
+  const v=camera('game',m),{c,w,h}=v;
+  ground(v);shadow(v,pc,blue);shadow(v,target,red);
+  for(const p of [pc,target].sort((a,b)=>v.depth(b)-v.depth(a)))capsule(v,p,p===pc);
+  const q=v.project(target);
+  if(!q||q[0]<0||q[0]>w||q[1]<0||q[1]>h){
+    const dx=dot(sub(target,m.cam),v.right),dy=-dot(sub(target,m.cam),v.top);
+    const scale=Math.min((w/2-16)/Math.max(.001,Math.abs(dx)),(h/2-16)/Math.max(.001,Math.abs(dy)));
+    c.save();c.translate(w/2+dx*scale,h/2+dy*scale);c.rotate(Math.atan2(dy,dx));
+    path(c,[[7,0],[-6,-6],[-6,6]],'#fff',1,red);c.restore();
+  }
+}
+
+
+const lessons=[
+  ['방향 찾기','빨강이는 어느 쪽에 있을까?',
+   '보고 싶은 친구를 골라 카메라가 계속 따라가게 하는 걸 <b>락온</b>이라고 해요. 파랑이에서 두 선을 그어 볼까요? 정면을 가리키는 흰 점선과 빨강이를 잇는 빨간 선 사이가 <b class="yaw">좌우 각도</b>예요.',
+   '빨강이를 옮겨서 두 선을 비교해 보세요.',['왼쪽으로','바로 앞에','오른쪽으로']],
+  ['따라 돌기','조금만 움직여도 따라갈까?',
+   '카메라는 <b class="yaw">노란 부채</b> 안에서 기다려요. 빨강이가 밖으로 나가면 부채의 가장자리가 빨강이에게 닿을 때까지만 돌아요. 조금 움직일 때마다 화면이 흔들리지 않게 해 줘요.',
+   '조금 옮길 때와 많이 옮길 때를 비교해 보세요.',['조금 옆으로','멀리 옆으로','반대쪽으로']],
+  ['높이 재기','똑같이 높아도 각도가 다를까?',
+   '파랑이의 중심에서 빨강이의 옆면까지 <b class="pc">가로 길이</b>를 재요. 두 친구의 중심을 보고 <b class="target">높이 차이</b>도 재요. 빨강이가 가까워지면 보라색 선이 더 가팔라질까요?',
+   '높이는 그대로 두고 거리를 바꿔 보세요.',['가까이','멀리','같은 높이']],
+  ['그래프 읽기','카메라를 얼마나 기울일까?',
+   '아래에서 <b class="pc">높이 각도</b>를 찾아 위로 올라가요. 보라색 선을 만나면 왼쪽 숫자를 읽어요. 그게 <b class="pitch">카메라가 향할 각도</b>예요.',
+   '빨강이의 높이를 바꾸고 빛나는 점을 찾아보세요.',['아래에','나란히','위에']],
+  ['속도 비교','왜 처음엔 빠르고 끝엔 느릴까?',
+   '그래프에서 정한 각도까지 가 볼까요? 매번 <b class="pitch">남은 각도</b>를 똑같은 비율로 나눠서 한 몫씩만 가요. 목표가 가까워질수록 한 걸음이 작아져요.',
+   '같은 목표까지 두 속도로 움직여 보세요.',['천천히','빠르게','한 칸씩']],
+  ['자유 실험','두 방향을 함께 따라가 볼까요?',
+   '재생을 누르면 두 친구가 움직여요. 카메라는 <b class="yaw">옆으로 돌지</b> 정하고, 그래프를 보고 <b class="pitch">위아래로 기울여요.</b> 친구를 끌어 옮기거나 옆에서 높이를 바꿔 보세요.',
+   '재생을 누르거나 친구를 끌어서 옮겨 보세요.',[]]
+];
+const nav=document.querySelector('.steps');
+nav.innerHTML=lessons.map(([name],i)=>'<button><i>'+(i+1)+'</i><span class="stepname">'+name+'</span></button>').join('');
+[...nav.children].forEach((b,i)=>b.onclick=()=>go(i));
+$('prev').onclick=()=>go(step-1);
+$('next').onclick=()=>go((step+1)%lessons.length);
+$('again').onclick=()=>go(step);
+let startYaw=0,startPitch=0,carry;
+function graphPose(i=2){
+  const p=[0,0,half+169];
+  return [p,[480,150,p[2]+(i-1)*169],-8];
+}
+function setView(index){
+  placement=null;
+  view=index;zoom=1;az=-48;elev=34;
+  [...$('views').children].forEach((b,i)=>b.classList.toggle('active',i===index));
+}
+function go(index){
+  if(index===4&&step!==4)carry=step===3?[pc.slice(),target.slice(),pitch]:graphPose();
+  playback(false);step=index;
+  document.body.classList.toggle('fan',step===1);
+  document.body.classList.toggle('free',step===5);
+  [...nav.children].forEach((b,i)=>{b.classList.toggle('active',i===step);b.setAttribute('aria-pressed',i===step)});
+  $('prev').disabled=!step;$('next').innerHTML=step===5?'처음부터':('다음 단계'+icon('next'));
+  const [name,title,desc,prompt,options]=lessons[step];
+  $('count').textContent=(step+1)+' / 6　'+name;
+  $('title').textContent=title;$('desc').innerHTML=desc;$('prompt').textContent=prompt;
+  $('choices').innerHTML=options.map(s=>'<button>'+s+'</button>').join('');
+  [...$('choices').children].forEach((b,i)=>b.onclick=()=>example(i,true));
+  $('choices').hidden=step===5;$('free').hidden=step!==5;$('coords').hidden=true;
+  $(step===3?'plotHome':'curveHome').append($('chart'));
+  $('learnControl').replaceChildren();
+  if(step===1)slider('angle','기다리는 각도',45,1,'learnControl');
+  if(step===4)slider('ps','따라가는 속도',15,.1,'learnControl');
+  setView([0,1,2,2,2,0][step]);
+  if(step===5){restart();return}
+  example([2,0,1,2,0][step],false);
+}
+function example(i,clicked){
+  placement=null;
+  if(step===4&&i===2){
+    [...$('choices').children].forEach((b,j)=>b.classList.toggle('active',j===2));
+    if(Math.abs(pitch-measure().goal)<.0001)pitch=startPitch;
+    playback(false);pitch+=increment(measure().goal-pitch,cfg.ps);draw();return;
+  }
+  playback(false);t=0;
+  [...$('choices').children].forEach((b,j)=>b.classList.toggle('active',i===j));
+  yaw=0;pitch=-18;pc=[0,0,half];target=[585,0,half];
+  if(step<2){
+    const offset=step===0?[-30,0,30][i]:[6,36,-36][i];
+    target=along(pc,forward(offset),640);
+  }else if(step===2){
+    target=[i===0?344:744,0,half+(i===2?0:168)];
+    pitch=-6;
+  }else if(step===3){
+    [pc,target,pitch]=graphPose(i);
+  }else{
+    pc=carry[0].slice();target=carry[1].slice();pitch=carry[2];
+    if(clicked)setValue('ps',i===0?1.5:9);
+  }
+  startYaw=yaw;startPitch=pitch;
+  if(step===1||(step===4&&clicked))runTrial();
+  if(step===4&&!clicked)[...$('choices').children].forEach(b=>b.classList.remove('active'));
+  draw();
+}
+function runTrial(){
+  playback(true);
+}
+function lessonTick(){
+  const m=measure();
+  if(step===1)yaw=wrap(yaw+increment(m.over,cfg.ys));
+  if(step===4)pitch+=increment(m.goal-pitch,cfg.ps);
+  const now=measure();
+  if((step===1?Math.abs(now.over)<1e-8||cfg.ys===0:Math.abs(now.goal-pitch)<1e-8||cfg.ps===0))playback(false);
+}
+function slider(id,title,max,amount,container='sliders'){
+  const el=document.createElement('label'),angle=id==='angle',type=id==='ps'?'pitch':'yaw';
+  el.className='slider';
+  el.innerHTML='<span>'+title+'</span><input class="'+type+'" aria-label="'+title+'" type="range" min="0" max="'+max+'" step="'+amount+'"><span class="value '+type+'"><input aria-label="'+title+' 숫자" type="number" min="0" max="'+max+'" step="'+amount+'">'+(angle?'°':'')+'</span>';
+  $(container).append(el);
+  const [bar,num]=el.querySelectorAll('input');
+  if(container==='sliders'){bar.id=id;num.id=id+'Num'}
+  el.dataset.id=id;
+  bar.oninput=()=>adjust(+bar.value);
+  num.onchange=()=>adjust(num.value===''?cfg[id]:+num.value);
+  function adjust(n){
+    setValue(id,clamp(Math.round(n/amount)*amount,0,max));
+    if(step===1){yaw=startYaw;runTrial()}
+    if(step===4&&!playing){pitch=startPitch;runTrial()}
+    draw();
+  }
+  setValue(id,cfg[id]);
+}
+function setValue(id,n){
+  cfg[id]=n;
+  document.querySelectorAll('[data-id="'+id+'"]').forEach(el=>{
+    const [bar,num]=el.querySelectorAll('input');
+    bar.value=n;num.value=fmt(n,id==='angle'?0:1);bar.style.setProperty('--v',100*n/bar.max+'%');
+  });
+}
+slider('angle','Yaw 허용각 ±',45,1);slider('ys','Yaw InterpSpeed',15,.1);slider('ps','Pitch InterpSpeed',15,.1);
+$('restore').onclick=()=>{keys=factoryCurve();draw()};
+$('defaults').onclick=()=>{
+  for(const [id,n] of Object.entries(initial))setValue(id,n);
+  keys=factoryCurve();if(step===1){yaw=startYaw;runTrial()}draw();
+};
+let plot;
+function drawCurve(m){
+  if(!$('curve').clientWidth)return;
+  const {c,w,h}=surface('curve');
+  const l=34,r=w-18,b=h-39,t=23;
+  const X=x=>l+(x+90)/180*(r-l),Y=y=>b-(y+75)/150*(b-t);
+  plot={X,Y,x:v=>clamp(Math.round((v-l)/(r-l)*180-90),-90,90),y:v=>clamp(Math.round((b-v)/(b-t)*150-75),-75,75)};
+  label(c,'보정각 (°)  ↑',[5,9],lilac,12,'left');
+  label(c,'높이 각도 (°)  →',[(r+l)/2,h-8],blue,12);
+  for(const x of [-90,-45,0,45,90]){
+    path(c,[[X(x),b],[X(x),t]],x?'#2e394c':'#62708a');
+    label(c,String(x),[X(x),b+12],'#a5b3cb',11);
+  }
+  for(const y of [-60,-30,0,30,60]){
+    path(c,[[l,Y(y)],[r,Y(y)]],y?'#2e394c':'#62708a');
+    label(c,String(y),[l-8,Y(y)],'#a5b3cb',11,'right');
+  }
+  const pts=keys.map(([x,y])=>[X(x),Y(y)]);
+  path(c,pts,lilac,2.5);
+  const x=X(m.dp),y=Y(m.goal);
+  path(c,[[x,b],[x,y],[l,y]],mint,1.7,null,[4,4]);
+  for(const p of pts)circle(c,p,5,'#27253e',lilac,2);
+  circle(c,[x,y],10,'#58ffcc38');circle(c,[x,y],5,mint,'#eafffc',1.5);
+  $('readout').textContent=deg(m.dp)+' → '+deg(m.goal);
+}
+function local(ev){
+  const rect=ev.currentTarget.getBoundingClientRect();return [ev.clientX-rect.left,ev.clientY-rect.top];
+}
+function hitKey(x,y){return keys.findIndex(([a,b])=>Math.hypot(x-plot.X(a),y-plot.Y(b))<12)}
+let keyIndex=-1;
+$('curve').onpointerdown=e=>{
+  keyIndex=hitKey(...local(e));if(keyIndex>=0)e.currentTarget.setPointerCapture(e.pointerId);
+};
+$('curve').onpointermove=e=>{
+  const [x,y]=local(e),i=keyIndex;
+  if(i<0){e.currentTarget.style.cursor=hitKey(x,y)>=0?'grab':'crosshair';return}
+  if(i>0&&i<keys.length-1)keys[i][0]=clamp(plot.x(x),keys[i-1][0]+1,keys[i+1][0]-1);
+  keys[i][1]=plot.y(y);draw();
+};
+$('curve').onlostpointercapture=()=>keyIndex=-1;
+$('curve').ondblclick=e=>{
+  const [x,y]=local(e),i=hitKey(x,y);
+  if(i>0&&i<keys.length-1)keys.splice(i,1);
+  else if(i<0&&!keys.some(k=>k[0]===plot.x(x))){keys.push([plot.x(x),plot.y(y)]);keys.sort((a,b)=>a[0]-b[0])}
+  draw();
+};
+function describe(m){
+  const abs=Math.abs,turn=abs(wrap(yaw-startYaw)),dir=m.dy<0?'왼쪽':'오른쪽';
+  const yawGap=abs(m.dy),slope=abs(m.dp);
+  const now=deg(pitch),end=deg(m.goal);
+  let result;
+  if(step===0)result=yawGap<.05?'두 선이 겹쳤어요. 빨강이가 바로 앞에 있어서 각도는 0°예요.':'빨강이는 정면에서 '+dir+'으로 <b class="yaw">'+deg(yawGap)+'</b> 떨어져 있어요.';
+  if(step===1){
+    const total=abs(wrap(m.bearing-startYaw));
+    result=total<=cfg.angle+.0001?'두 선이 '+deg(total)+' 벌어졌어요. '+cfg.angle+'° 안에 있으니 카메라는 가만히 있어요.':
+      cfg.ys===0?'속도가 0이라서 밖으로 나가도 따라가지 않아요.':
+      '처음 '+deg(total)+'에서 <b class="yaw">'+deg(turn)+'</b> 돌았어요. '+(abs(m.over)<.05?'이제 '+cfg.angle+'°만 남아서 멈춰요.':'남은 각도가 '+cfg.angle+'°가 될 때까지 돌아요.');
+  }
+  if(step===2)result=abs(m.z)<.1?'두 친구의 높이가 같으니 각도도 0°예요.':
+    '높이 차이는 '+cm(abs(m.z))+', 가로 길이는 '+cm(m.run)+'예요. '+(m.z>0?'위':'아래')+'로 <b class="pitch">'+deg(slope)+'</b> 벌어져요.';
+  if(step===3)result='높이 각도 <b class="pc">'+deg(m.dp)+'</b>를 넣으면 <b class="pitch">'+end+'</b>가 나와요. '+(m.goal>0?'위쪽을 볼 거예요.':m.goal<0?'아래쪽을 볼 거예요.':'수평으로 볼 거예요.');
+  if(step===4)result='지금 <b class="pitch">'+now+'</b>에서 목표 '+end+'까지 '+deg(abs(m.goal-pitch))+' 남았어요. '+(cfg.ps===0?'속도가 0이면 멈춰요.':'한 칸마다 남은 각도의 '+fmt(cfg.ps/60*100,2)+'%씩 가요.');
+  if(step===5)result='좌우는 '+(abs(m.over)<.05?'범위 안이에요.':'범위를 '+deg(abs(m.over))+' 벗어났어요.')+' 위아래는 지금 <b class="pitch">'+now+'</b>, 목표는 '+end+'예요.';
+  $('result').innerHTML=result;
+  $('dy').textContent=deg(m.dy);$('dp').textContent=deg(m.dp);
+  let rows=[
+    ['좌우 차이각',deg(m.dy)],['범위 밖의 각도',deg(m.over)],
+    ['카메라 Yaw → 목표',deg(yaw)+' → '+deg(wrap(yaw+m.over))],
+    ['수평 거리',cm(m.run)],['수직 거리',cm(m.z)],
+    ['Pitch 차이각 → 보정각',deg(m.dp)+' → '+end],
+    ['카메라 Pitch → 목표',now+' → '+end]
+  ];
+  if(!$('detail').open)return;
+  $('math').innerHTML=rows.map(([a,b])=>'<div class="between">'+a+'<b>'+b+'</b></div>').join('');
+  $('formula').innerHTML=[
+    '① Yaw 차이각 = 파랑이에서 빨강이로 향하는 방향각 − 카메라 Yaw. −180° 이상 180° 미만으로 맞춰요. 오른쪽이 양수예요.',
+    '② 돌 각도 = 차이각 − clamp(차이각, −허용각, +허용각). 범위 안에서는 0°예요.',
+    '③ 가로 = max(0, 두 중심의 수평 거리 − 44 cm). 세로 = 빨강이 중심 높이 − 파랑이 중심 높이. 높이 각도 = atan2(세로, 가로). 가로가 0이면 위아래는 ±90°, 두 길이가 모두 0이면 0°로 둬요.',
+    '④ 목표 Pitch = 플로트 커브(높이 각도). 점 사이는 직선으로 이어요. 결과가 곧 목표 각도이고, 양수는 위쪽이에요.',
+    '⑤ 한 칸은 1/60초예요. 각 축에서 남은 회전량 × min(1, InterpSpeed ÷ 60)만큼 돌아요. 0이면 멈춰요. 1~5단계에서는 해당 단계의 움직임만 보여 줘요. 6단계에서 두 축이 함께 움직여요.'
+  ].join('<br>');
+}
+
+
+function illustration(m){
+  const w=360,mark=(x,y,color,n=5)=>'<circle cx="'+x+'" cy="'+y+'" r="'+n+'" fill="'+color+'"/>',
+    txt=(x,y,t)=>'<text x="'+x+'" y="'+y+'">'+t+'</text>',
+    line=(x,y,a,b,col,width=2)=>'<path d="M'+x+' '+y+' L'+a+' '+b+'" stroke="'+col+'" stroke-width="'+width+'"/>';
+  let html='';
+  if(step<2){
+    const x=180,y=Math.abs(m.dy)>100?45:73,r=56,d=m.dy;
+    const X=a=>x+r*sin(a),Y=a=>y-r*cos(a);
+    if(step===1)html+='<path d="M180 '+y+'L'+X(-cfg.angle)+' '+Y(-cfg.angle)+' A56 56 0 0 1 '+X(cfg.angle)+' '+Y(cfg.angle)+'Z" stroke="'+gold+'" fill="#ffc36430"/>';
+    html+=line(x,y,x,y-r,'#d6deef')+line(x,y,X(d),Y(d),red,3)+mark(x,y,blue,8)+mark(X(d),Y(d),red,8);
+    html+=txt(48,57,'← 왼쪽')+txt(312,57,'오른쪽 →');
+    if(Math.abs(m.dy)<=100)html+=txt(180,108,step===0?'파랑이가 있는 곳':'기다리는 각도 ±'+cfg.angle+'°');
+  }else if(step===2){
+    const k=Math.min(268/Math.max(1,m.run),68/Math.max(1,Math.abs(m.z))),x=42+m.run*k,y=m.z<0?24:80,b=y-m.z*k;
+    html=line(42,y,x,y,blue,3)+line(x,y,x,b,red,3)+line(42,y,x,b,lilac,3)+mark(42,y,blue,7)+mark(x,b,red,7)+txt((42+x)/2,y+22,'가로')+(m.z?txt(x+24,(y+b)/2+5,'높이'):'');
+  }else if(step===4){
+    const fraction=clamp((pitch-startPitch)/(m.goal-startPitch||1),0,1);
+    html=txt(34,34,'출발')+txt(326,34,'목표')+line(34,60,326,60,'#3b465a',7)+line(34,60,34+292*fraction,60,lilac,7)+mark(326,60,mint,7)+mark(34+292*fraction,60,'#fafaff',9)+txt(180,98,'남은 각도  '+deg(Math.abs(m.goal-pitch)));
+  }else if(step===5){
+    html=txt(68,27,'좌우로 돌기')+txt(285,27,'위아래 기울이기')+line(68,88,68,47,'#7885a1')+line(68,88,68+42*sin(m.dy),88-42*cos(m.dy),gold,4)+mark(68,88,blue,6)+line(243,73,327,73,'#7885a1')+line(243,73,243+84*cos(pitch),73-84*sin(pitch),lilac,4)+mark(243,73,lilac,6)+txt(176,75,'＋');
+  }
+  $('demo').innerHTML=html?'<svg viewBox="0 0 '+w+' 115" aria-hidden="true">'+html+'</svg>':'';
+}
+function draw(){
+  const m=measure();
+  drawWorld(m);drawGame(m);drawCurve(m);describe(m);illustration(m);
+  if(!$('coords').hidden)syncCoords();
+}
+const coords=[];
+for(const [i,name] of ['파랑이','빨강이'].entries()){
+  const row=document.createElement('div');row.className='coord';
+  row.innerHTML='<b class="'+(i?'target':'pc')+'">'+name+'</b>';
+  for(let j=0;j<3;j++){
+    const field=document.createElement('input');field.type='number';field.min=j===2?half:-1500;field.max=1500;
+    field.setAttribute('aria-label',name+' '+'XYZ'[j]);
+    field.onchange=()=>{
+      manual();const p=i?target:pc;
+      if(field.value!=='')p[j]=clamp(+field.value,+field.min,+field.max);
+      field.value=fmt(p[j],0);draw();
+    };
+    row.append(field);coords.push(field);
+  }
+  $('positions').append(row);
+}
+function syncCoords(){
+  coords.forEach((field,i)=>{if(field!==document.activeElement)field.value=fmt((i<3?pc:target)[i%3],0)});
+}
+function manual(){
+  placement=null;
+  if(step===5)$('scenario').value='still';
+  else {playback(false);startYaw=yaw;startPitch=pitch}
+  [...$('choices').children].forEach(b=>b.classList.remove('active'));
+}
+$('edit').onclick=()=>{$('coords').hidden=!$('coords').hidden;syncCoords()};
+$('close').onclick=()=>$('coords').hidden=true;
+$('scenario').onchange=()=>{if($('scenario').value==='still'){playback(false);draw()}else restart()};
+$('play').onclick=()=>playback(!playing);
+$('reset').onclick=restart;
+$('frame').onclick=()=>{playback(false);tick();draw()};
+[...$('views').children].forEach((b,i)=>b.onclick=()=>{setView(i);draw()});
+$('fit').onclick=()=>{setView(0);draw()};
+let drag;
+function near([x,y]){
+  const ordered=[...hits].reverse();
+  return ordered.find(({a,b,r})=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],s=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1);
+    return Math.hypot(x-a[0]-s*dx,y-a[1]-s*dy)<r+5;
+  })||ordered.find(({label})=>label&&Math.abs(x-label[0])<=28&&Math.abs(y-label[1])<=13);
+}
+$('world').onpointerdown=e=>{
+  if(!e.isPrimary)return;
+  const q=local(e),hit=near(q);
+  e.currentTarget.setPointerCapture(e.pointerId);
+  drag={q,hit,start:hit&&hit.p.slice(),v:inspector,az:inspector.a,elev:-inspector.e,vertical:e.shiftKey||view===2};
+};
+$('world').onpointermove=e=>{
+  if(!e.isPrimary)return;
+  const q=local(e);if(!drag){e.currentTarget.style.cursor=near(q)?'move':'grab';return}
+  const {v,hit,start,vertical}=drag,dx=q[0]-drag.q[0],dy=q[1]-drag.q[1];
+  if(!drag.moved&&Math.hypot(dx,dy)<3)return;
+  if(hit){
+    if(!drag.moved){
+      manual();
+      placement={origin:v.origin,a:v.a,scale:v.scale,w:v.w,h:v.h};
+    }
+    let d=mul(v.right,dx/v.scale);
+    if(vertical)d=height(d,-dy/v.scale);
+    else d=along(d,forward(v.a),-dy/v.scale/Math.max(.2,-sin(v.e)));
+    hit.p[0]=clamp(start[0]+d[0],-1500,1500);hit.p[1]=clamp(start[1]+d[1],-1500,1500);
+    hit.p[2]=clamp(start[2]+d[2],half,1500);
+    if(step===4)carry=[pc.slice(),target.slice(),startPitch];
+  }else{
+    placement=null;
+    if(view!==0)setView(0);
+    az=drag.az+dx*.35;elev=clamp(drag.elev-dy*.32,0,90);
+  }
+  drag.moved=true;draw();
+};
+$('world').onlostpointercapture=e=>{
+  if(!e.isPrimary)return;
+  if(drag?.moved&&drag.hit&&step===1)runTrial();
+  drag=null;
+};
+$('world').onwheel=e=>{e.preventDefault();placement=null;zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.55,2.8);draw()};
+$('detail').ontoggle=()=>draw();
+window.onkeydown=e=>{
+  if(e.target.closest('input,select,button,summary'))return;
+  if(e.code==='Space'&&step===5){e.preventDefault();playback(!playing)}
+  if(e.key==='ArrowRight'&&step<5)go(step+1);
+  if(e.key==='ArrowLeft'&&step>0)go(step-1);
+};
+let last=0,acc=0;
+function animate(ms){
+  if(playing){
+    acc+=Math.min((ms-last)/1000,.1)*(step===5?+$('rate').value:step===1 ? .45 : 1);
+    if(acc>=dt){
+      while(acc>=dt&&playing){step===5?tick():lessonTick();acc-=dt}
+      draw();
+    }
+  }else acc=0;
+  last=ms;requestAnimationFrame(animate);
+}
+go(0);
+const observer=new ResizeObserver(draw);
+for(const id of ['world','game','curve'])observer.observe($(id));
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
